@@ -1,0 +1,35 @@
+package com.grydfynd.inventory.repository;
+
+import com.grydfynd.inventory.entity.InventoryReservation;
+import com.grydfynd.inventory.enums.ReservationStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+@Repository
+public interface InventoryReservationRepository extends JpaRepository<InventoryReservation, UUID> {
+
+    /**
+     * Returns all blocking reservations for a ground that overlap
+     * the given time window [startTime, endTime).
+     * Uses half-open interval logic: existing.startTime < windowEnd AND existing.endTime > windowStart.
+     */
+    @Query("""
+        SELECT r FROM InventoryReservation r
+        WHERE r.ground.id = :groundId
+          AND r.reservationStatus IN :blockingStatuses
+          AND r.startTime < :windowEnd
+          AND r.endTime   > :windowStart
+        """)
+    List<InventoryReservation> findBlockingReservations(
+        @Param("groundId")       UUID groundId,
+        @Param("blockingStatuses") List<ReservationStatus> blockingStatuses,
+        @Param("windowStart")    Instant windowStart,
+        @Param("windowEnd")      Instant windowEnd
+    );
+}
