@@ -1,0 +1,124 @@
+'use client';
+
+import React, { useEffect, useState, useCallback } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
+import { BookingSummary } from '@/components/booking/BookingSummary';
+import { HoldCountdown } from '@/components/booking/HoldCountdown';
+import { BookingStatusBadge } from '@/components/booking/BookingStatusBadge';
+import { CancellationDialog } from '@/components/booking/CancellationDialog';
+import { fetchBookingDetail, cancelBooking } from '@/lib/api/bookings';
+import type { BookingResponse } from '@/types/booking';
+import Header from '@/components/ui/Header';
+import Footer from '@/components/ui/Footer';
+
+export default function BookingDetailPage() {
+  const params = useParams();
+  const router = useRouter();
+  const bookingId = params.bookingId as string;
+
+  const [booking, setBooking] = useState<BookingResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isActing, setIsActing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showCancel, setShowCancel] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!bookingId) return;
+    const res = await fetchBookingDetail(bookingId);
+    if (res.ok && res.data) {
+      setBooking(res.data);
+    } else if (!res.ok) {
+      setError(res.error ?? 'Failed to load booking');
+    }
+    setIsLoading(false);
+  }, [bookingId]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const handleCancel = async (reason: string) => {
+    if (!booking) return;
+    setIsActing(true);
+    setShowCancel(false);
+    const res = await cancelBooking(booking.bookingId, reason);
+    if (res.ok && res.data) {
+      setBooking(res.data);
+    } else if (!res.ok) {
+      setError(res.error ?? 'Cancellation failed');
+    }
+    setIsActing(false);
+  };
+
+  return (
+    <ProtectedRoute>
+      <div className="flex min-h-screen flex-col bg-gray-50">
+        <Header />
+        <main className="flex-1 py-8">
+          <div className="mx-auto max-w-xl px-4 sm:px-6">
+            <div className="mb-6">
+              <button
+                onClick={() => router.push('/bookings')}
+                className="text-sm text-green-700 hover:underline"
+              >
+                ← My Bookings
+              </button>
+              <h1 className="mt-2 text-2xl font-extrabold text-gray-900">Booking Detail</h1>
+            </div>
+
+            {isLoading ? (
+              <div className="rounded-xl bg-gray-200 animate-pulse h-64" />
+            ) : error ? (
+              <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>
+            ) : booking ? (
+              <div className="space-y-5">
+                <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
+                  <BookingStatusBadge status={booking.bookingStatus} />
+                  {booking.bookingStatus === 'HELD' && booking.expiresAt && booking.serverTime && (
+                    <HoldCountdown
+                      expiresAt={booking.expiresAt}
+                      serverTime={booking.serverTime}
+                      onExpired={load}
+                    />
+                  )}
+                </div>
+
+                <BookingSummary booking={booking} />
+
+                {booking.cancellable && (
+                  <button
+                    onClick={() => setShowCancel(true)}
+                    disabled={isActing}
+                    className="w-full rounded-xl border border-red-300 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                  >
+                    Cancel Booking
+                  </button>
+                )}
+
+                {booking.bookingStatus === 'CANCELLED' && booking.cancellationReason && (
+                  <p className="text-xs text-gray-500">
+                    Reason: {booking.cancellationReason}
+                  </p>
+                )}
+
+                <button
+                  onClick={() => router.push(`/checkout/${booking.bookingId}`)}
+                  className="w-full rounded-xl bg-green-600 py-2.5 text-sm font-semibold text-white hover:bg-green-700"
+                >
+                  Open Checkout
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </main>
+        <Footer />
+
+        <CancellationDialog
+          open={showCancel}
+          onClose={() => setShowCancel(false)}
+          onConfirm={handleCancel}
+          isLoading={isActing}
+        />
+      </div>
+    </ProtectedRoute>
+  );
+}

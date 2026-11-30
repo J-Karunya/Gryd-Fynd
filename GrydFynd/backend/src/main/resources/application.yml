@@ -70,6 +70,12 @@ info:
 grydfynd:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  booking:
+    hold-duration-minutes: ${BOOKING_HOLD_DURATION_MINUTES:10}
+    expiry-check-interval-ms: ${BOOKING_EXPIRY_CHECK_MS:15000}
+    expiry-batch-size: ${BOOKING_EXPIRY_BATCH_SIZE:50}
+    dev-confirmation-enabled: ${BOOKING_DEV_CONFIRM_ENABLED:true}
+    idempotency-ttl-hours: ${BOOKING_IDEMPOTENCY_TTL_HOURS:24}
 
 logging:
   pattern:

@@ -32,4 +32,21 @@ public interface InventoryReservationRepository extends JpaRepository<InventoryR
         @Param("windowStart")    Instant windowStart,
         @Param("windowEnd")      Instant windowEnd
     );
+
+    /**
+     * Finds HELD reservations that have passed their expiresAt, up to batchSize.
+     * Used by the scheduled expiry sweep.
+     */
+    @Query("""
+        SELECT r FROM InventoryReservation r
+        WHERE r.reservationStatus = 'HELD'
+          AND r.expiresAt IS NOT NULL
+          AND r.expiresAt < :now
+        ORDER BY r.expiresAt ASC
+        LIMIT :batchSize
+        """)
+    List<InventoryReservation> findExpiredHolds(
+        @Param("now")       Instant now,
+        @Param("batchSize") int batchSize
+    );
 }

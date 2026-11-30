@@ -1,5 +1,41 @@
 # GrydFynd — Development Log
 
+## 2026-11-30 — Phase 5: Booking Engine, Reservation Lifecycle & Concurrency Control
+
+### Status: ✅ Complete
+
+---
+
+### Key Accomplishments & Deliverables
+
+1. **Database Schema & Migrations (`V5__booking_details_idempotency_audit.sql`):**
+   - `booking_details`: Business metadata 1:1 with `inventory_reservations` (booking reference `GF-XXXXXXXX`, booking source, currency, `price_snapshot_paise`, `confirmed_at`, `cancelled_at`, `cancellation_reason`).
+   - `idempotency_records`: Persistent idempotency keyed on `(user_id, operation, idempotency_key)` with SHA-256 `request_fingerprint` and TTL.
+   - `reservation_audit_events`: Immutable audit trail of every reservation state transition.
+   - Partial index `idx_inv_res_held_expires` on `inventory_reservations(expires_at)` for fast expiry sweeps and `idx_inv_res_created_by` for customer lookups.
+
+2. **Backend Booking Module (`com.grydfynd.booking`):**
+   - Entities & Enums: `BookingDetails`, `IdempotencyRecord`, `ReservationAuditEvent`, `BookingSource`, `ActorType`.
+   - Repositories: `BookingDetailsRepository`, `IdempotencyRecordRepository`, `ReservationAuditEventRepository`, plus `findExpiredHolds` added to `InventoryReservationRepository`.
+   - Services:
+     - `BookingHoldService`: Validates active venue/ground, slot duration, lazy-expires stale holds, computes server-authoritative price via `PricingCalculationService`, inserts `HELD` reservation guarded by PostgreSQL GiST exclusion (`DataIntegrityViolationException` → `SlotUnavailableException` 409), persists `BookingDetails`, audit event, and idempotency record.
+     - `IdempotencyService`: SHA-256 request fingerprinting, replay of identical requests, `422 Unprocessable Entity` on key reuse with different payload.
+     - `BookingConfirmationService`: Dev-only confirmation (`grydfynd.booking.dev-confirmation-enabled`), lazy expiry check, `HELD → CONFIRMED` transition.
+     - `BookingCancellationService`: `HELD/CONFIRMED → CANCELLED` transition releasing the GiST slot immediately.
+     - `ReservationExpiryService` + `ReservationExpiryScheduler`: Scheduled sweep (`@EnableScheduling`, 15s default) transitioning expired `HELD` rows to `EXPIRED`.
+     - `BookingService`: Paginated history and booking detail queries with ownership checks.
+   - Controller: `BookingController` (`POST /api/v1/bookings/holds`, `POST /api/v1/bookings/{id}/confirm`, `POST /api/v1/bookings/{id}/cancel`, `GET /api/v1/bookings/me`, `GET /api/v1/bookings/{id}`).
+   - Exception handling: `SlotUnavailableException` (409), `InvalidBookingStateException` (409), `IdempotencyConflictException` (422) in `GlobalExceptionHandler`.
+   - CORS updated in `SecurityConfig` to allow `Idempotency-Key` header.
+
+3. **Frontend Next.js 14 Integration:**
+   - Types (`src/types/booking.ts`) and API client (`src/lib/api/bookings.ts`).
+   - Components: `BookingStatusBadge`, `HoldCountdown` (server-clock skew compensated), `BookingSummary`, `CancellationDialog`.
+   - Pages: `/checkout/[bookingId]`, `/bookings`, `/bookings/[bookingId]`.
+   - Extended `SlotCard` and `AvailabilityGrid` on `/venues/[venueId]/availability` so `AVAILABLE` slots trigger hold creation and redirect to checkout.
+
+---
+
 ## 2026-11-29 — Phase 4: Inventory & Availability Engine
 
 ### Status: ✅ Complete

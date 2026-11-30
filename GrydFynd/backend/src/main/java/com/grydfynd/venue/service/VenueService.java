@@ -186,6 +186,17 @@ public class VenueService {
         }
     }
 
+    @Transactional
+    public VenueResponse setPublished(UUID userId, UUID venueId, boolean publish) {
+        Venue venue = venueRepository.findByIdActive(venueId)
+                .orElseThrow(() -> new ResourceNotFoundException("Venue not found"));
+        verifyTenantAccess(userId, venue.getTenant().getId(), true);
+        venue.setPublished(publish);
+        venue.setUpdatedAt(Instant.now());
+        Venue saved = venueRepository.save(venue);
+        return mapToVenueResponse(saved);
+    }
+
     public VenueResponse mapToVenueResponse(Venue venue) {
         VenueResponse dto = new VenueResponse();
         dto.setId(venue.getId());
@@ -217,6 +228,7 @@ public class VenueService {
         }
 
         dto.setGroundCount(groundRepository.findAllByVenueIdActive(venue.getId()).size());
+        dto.setPublished(venue.isPublished());
         return dto;
     }
 

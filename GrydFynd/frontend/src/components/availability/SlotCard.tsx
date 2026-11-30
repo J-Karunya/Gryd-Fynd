@@ -1,10 +1,16 @@
 'use client';
 
+import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import type { SlotDto, SlotStatus } from '@/types/availability';
+import { createHold } from '@/lib/api/bookings';
+import { useAuth } from '@/hooks/useAuth';
 
 interface SlotCardProps {
   slot: SlotDto;
   timezone: string;
+  groundId?: string;        // passed for booking flow
+  venueId?: string;         // for redirect after hold
 }
 
 const STATUS_STYLES: Record<SlotStatus, string> = {
@@ -32,14 +38,52 @@ function formatTime(isoString: string, timezone: string): string {
   }).format(new Date(isoString));
 }
 
-export function SlotCard({ slot, timezone }: SlotCardProps) {
+export function SlotCard({ slot, timezone, groundId, venueId }: SlotCardProps) {
+  const router = useRouter();
+  const { isAuthenticated } = useAuth();
+  const [isBooking, setIsBooking] = useState(false);
+  const [bookingError, setBookingError] = useState<string | null>(null);
+
   const startLabel = formatTime(slot.startTime, timezone);
   const endLabel   = formatTime(slot.endTime,   timezone);
 
+  const handleClick = async () => {
+    if (slot.status !== 'AVAILABLE' || !groundId || isBooking) return;
+
+    if (!isAuthenticated) {
+      router.push('/login');
+      return;
+    }
+
+    setIsBooking(true);
+    setBookingError(null);
+
+    // Generate a client-side idempotency key for this hold attempt
+    const idempotencyKey = `${groundId}-${slot.startTime}-${Date.now()}`;
+
+    const res = await createHold(
+      { groundId, startTime: slot.startTime, endTime: slot.endTime },
+      idempotencyKey
+    );
+
+    if (res.ok && res.data) {
+      router.push(`/checkout/${res.data.bookingId}`);
+    } else if (!res.ok) {
+      setBookingError(res.error ?? 'Failed to book slot');
+      setIsBooking(false);
+    }
+  };
+
   return (
     <div
-      className={`rounded-lg border-2 p-3 transition-all ${STATUS_STYLES[slot.status]}`}
+      className={`rounded-lg border-2 p-3 transition-all ${STATUS_STYLES[slot.status]} ${
+        isBooking ? 'opacity-60 animate-pulse' : ''
+      }`}
       title={`${startLabel} – ${endLabel}: ${STATUS_LABELS[slot.status]}`}
+      onClick={handleClick}
+      role={slot.status === 'AVAILABLE' && groundId ? 'button' : undefined}
+      tabIndex={slot.status === 'AVAILABLE' && groundId ? 0 : undefined}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleClick(); }}
     >
       <p className="text-xs font-semibold text-gray-700">
         {startLabel} – {endLabel}
@@ -52,8 +96,11 @@ export function SlotCard({ slot, timezone }: SlotCardProps) {
           ? 'bg-green-200 text-green-800'
           : 'bg-gray-200 text-gray-600'
       }`}>
-        {STATUS_LABELS[slot.status]}
+        {isBooking ? 'Booking...' : STATUS_LABELS[slot.status]}
       </span>
+      {bookingError && (
+        <p className="mt-1 text-[10px] text-red-600 font-medium">{bookingError}</p>
+      )}
     </div>
   );
 }

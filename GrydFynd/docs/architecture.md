@@ -1,4 +1,4 @@
-# GrydFynd — System Architecture (Phase 4)
+# GrydFynd — System Architecture (Phase 5)
 
 ## Overview
 
@@ -73,8 +73,17 @@ com.grydfynd/
 │   ├── dto/                     ← GroundAvailabilityResponse, SlotDto
 │   └── enums/                   ← ReservationType, ReservationStatus, SlotStatus
 │
-│ ── FUTURE MODULES (not in Phase 4) ──────────────────────────
-├── booking/                     ← Phase 5: Booking engine, hold state machine
+├── booking/                     ← Phase 5: Booking Engine, Concurrency & Lifecycle
+│   ├── controller/              ← BookingController (/api/v1/bookings/**)
+│   ├── service/                 ← BookingHoldService, BookingConfirmationService, BookingCancellationService, BookingService, IdempotencyService, ReservationExpiryService
+│   ├── scheduler/               ← ReservationExpiryScheduler (periodic hold expiry sweep)
+│   ├── repository/              ← BookingDetailsRepository, IdempotencyRecordRepository, ReservationAuditEventRepository
+│   ├── entity/                  ← BookingDetails, IdempotencyRecord, ReservationAuditEvent
+│   ├── dto/                     ← CreateHoldRequest, CancelBookingRequest, BookingResponse, BookingListResponse
+│   ├── exception/               ← SlotUnavailableException, InvalidBookingStateException, IdempotencyConflictException
+│   └── enums/                   ← BookingSource, ActorType
+│
+│ ── FUTURE MODULES (not in Phase 5) ──────────────────────────
 ├── marketplace/                 ← Phase 6: Customer search, discovery
 ├── calendar/                    ← Phase 7: Unified Owner Calendar
 ├── staff/                       ← Phase 8: Staff POS terminal

@@ -68,6 +68,16 @@ public class VenueController {
         return ResponseEntity.ok(response);
     }
 
+    @PatchMapping("/venues/{venueId}/publish")
+    public ResponseEntity<VenueResponse> publishVenue(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID venueId,
+            @RequestBody java.util.Map<String, Boolean> body) {
+        boolean publish = Boolean.TRUE.equals(body.get("published"));
+        VenueResponse response = venueService.setPublished(principal.getId(), venueId, publish);
+        return ResponseEntity.ok(response);
+    }
+
     @PostMapping("/venues/{venueId}/operating-hours")
     public ResponseEntity<List<OperatingHoursResponse>> setOperatingHours(
             @AuthenticationPrincipal UserPrincipal principal,

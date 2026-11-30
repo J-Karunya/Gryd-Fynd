@@ -6,7 +6,7 @@
 | 2 | Authentication, RBAC & Multi-Tenant Foundation | ✅ **Complete** | Spring Security, JWT, Refresh Token Rotation, Multi-Tenancy, 9 Roles |
 | 3 | Venue, Ground, Operating Hours & Pricing Management | ✅ **Complete** | Sports/Amenities catalog, Venues, Grounds, Operating Hours, Integer-Paise Pricing Rules |
 | 4 | Inventory & Availability Engine | ✅ **Complete** | Database-backed availability engine, GiST exclusion constraint, slot generation, pricing precedence |
-| 5 | Booking Engine & Concurrency | ⏳ Upcoming | Hold → Confirm state machine, booking orchestration |
+| 5 | Booking Engine & Concurrency | ✅ **Complete** | Hold → Confirm → Cancel state machine, idempotency, GiST concurrency control, expiry scheduler |
 | 6 | Customer Marketplace | ⏳ Upcoming | Search, discovery, Next.js marketplace UI |
 | 7 | Unified Owner Calendar | ⏳ Upcoming | Real-time calendar, WebSocket updates |
 | 8 | Staff POS & Offline Bookings | ⏳ Upcoming | Walk-in flow, phone booking, cash recording |
@@ -136,3 +136,23 @@
   - Verified adjacent half-open reservations succeed.
   - Verified active reservations immediately mark slots `UNAVAILABLE`.
   - Frontend production build succeeded for all 15 routes.
+
+---
+
+## Phase 5 — Booking Engine, Reservation Lifecycle & Concurrency Control
+
+**Status: ✅ Complete**  
+**Completed:** 2026-11-30
+
+### Acceptance Criteria
+- [x] Flyway migration `V5__booking_details_idempotency_audit.sql` applied (`booking_details`, `idempotency_records`, `reservation_audit_events`, partial expiry index `idx_inv_res_held_expires`).
+- [x] Backend `booking` module (`com.grydfynd.booking`):
+  - `BookingHoldService`: Hold creation with server-authoritative pricing, lazy expiry of stale holds, and PostgreSQL GiST exclusion constraint (`DataIntegrityViolationException` → `SlotUnavailableException` 409).
+  - `IdempotencyService`: Persistent SHA-256 request fingerprinting, exact replay on retry, `422 Unprocessable Entity` on key reuse with different payload.
+  - `BookingConfirmationService`: Dev-only confirmation (`grydfynd.booking.dev-confirmation-enabled`) with `HELD → CONFIRMED` state machine validation.
+  - `BookingCancellationService`: `HELD`/`CONFIRMED → CANCELLED` transition releasing the GiST slot immediately.
+  - `ReservationExpiryService` & `ReservationExpiryScheduler`: Periodic batch expiry sweep (15s interval, `@EnableScheduling`).
+  - `BookingService` & `BookingController`: `POST /api/v1/bookings/holds`, `POST /api/v1/bookings/{id}/confirm`, `POST /api/v1/bookings/{id}/cancel`, `GET /api/v1/bookings/me`, `GET /api/v1/bookings/{id}`.
+- [x] Documentation created/updated (`docs/booking-engine.md`, `docs/architecture.md`, `docs/milestones.md`, `docs/development-log.md`).
+- [x] Frontend Next.js 14 integration (`/checkout/[bookingId]`, `/bookings`, `/bookings/[bookingId]`, interactive `SlotCard` hold creation) — production build succeeded across all 19 routes.
+- [x] Live integration & concurrency verification passed (5-way parallel race: 1 × `201`, 4 × `409`; idempotency replay & `422` conflict; confirm → `UNAVAILABLE`; cancel → `AVAILABLE`; adjacent half-open slots).

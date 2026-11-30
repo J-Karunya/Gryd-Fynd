@@ -5,9 +5,11 @@ import { SlotCard } from './SlotCard';
 
 interface AvailabilityGridProps {
   availability: GroundAvailabilityResponse;
+  groundId?: string;    // pass to enable booking flow
+  venueId?: string;
 }
 
-export function AvailabilityGrid({ availability }: AvailabilityGridProps) {
+export function AvailabilityGrid({ availability, groundId, venueId }: AvailabilityGridProps) {
   const { slots, timezone, availableSlots, totalSlots } = availability;
 
   if (slots.length === 0) {
@@ -25,7 +27,13 @@ export function AvailabilityGrid({ availability }: AvailabilityGridProps) {
       </p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
         {slots.map((slot) => (
-          <SlotCard key={slot.startTime} slot={slot} timezone={timezone} />
+          <SlotCard
+            key={slot.startTime}
+            slot={slot}
+            timezone={timezone}
+            groundId={groundId}
+            venueId={venueId}
+          />
         ))}
       </div>
     </div>

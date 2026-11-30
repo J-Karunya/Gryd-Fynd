@@ -162,7 +162,7 @@ export default function PublicVenueAvailabilityPage() {
                         <span className="text-sm text-gray-500"> / {availability.totalSlots} Slots Open</span>
                       </div>
                     </div>
-                    <AvailabilityGrid availability={availability} />
+                    <AvailabilityGrid availability={availability} groundId={selectedGroundId} venueId={venueId} />
                   </div>
                 ) : null}
               </div>
