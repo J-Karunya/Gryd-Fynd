@@ -83,6 +83,7 @@ public class VenueService {
     @Transactional
     public VenueResponse createVenue(UUID userId, UUID tenantId, CreateVenueRequest request) {
         verifyTenantAccess(userId, tenantId, true);
+        validateCoordinates(request.getLatitude(), request.getLongitude());
 
         Tenant tenant = tenantRepository.findByIdActive(tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tenant not found"));
@@ -113,6 +114,7 @@ public class VenueService {
         }
 
         Venue saved = venueRepository.save(venue);
+        venueRepository.syncLocation(saved.getId(), saved.getLongitude(), saved.getLatitude());
         return mapToVenueResponse(saved);
     }
 
@@ -152,8 +154,13 @@ public class VenueService {
         if (request.getCity() != null) venue.setCity(request.getCity().trim());
         if (request.getState() != null) venue.setState(request.getState().trim());
         if (request.getPostalCode() != null) venue.setPostalCode(request.getPostalCode().trim());
-        if (request.getLatitude() != null) venue.setLatitude(request.getLatitude());
-        if (request.getLongitude() != null) venue.setLongitude(request.getLongitude());
+        if (request.getLatitude() != null || request.getLongitude() != null) {
+            java.math.BigDecimal nextLat = request.getLatitude() != null ? request.getLatitude() : venue.getLatitude();
+            java.math.BigDecimal nextLng = request.getLongitude() != null ? request.getLongitude() : venue.getLongitude();
+            validateCoordinates(nextLat, nextLng);
+            venue.setLatitude(nextLat);
+            venue.setLongitude(nextLng);
+        }
         if (request.getContactPhone() != null) venue.setContactPhone(request.getContactPhone().trim());
         if (request.getContactEmail() != null) venue.setContactEmail(request.getContactEmail().trim().toLowerCase());
         if (request.getTimezone() != null) venue.setTimezone(request.getTimezone().trim());
@@ -165,6 +172,7 @@ public class VenueService {
 
         venue.setUpdatedAt(Instant.now());
         Venue saved = venueRepository.save(venue);
+        venueRepository.syncLocation(saved.getId(), saved.getLongitude(), saved.getLatitude());
         return mapToVenueResponse(saved);
     }
 
@@ -194,6 +202,7 @@ public class VenueService {
         venue.setPublished(publish);
         venue.setUpdatedAt(Instant.now());
         Venue saved = venueRepository.save(venue);
+        venueRepository.syncLocation(saved.getId(), saved.getLongitude(), saved.getLatitude());
         return mapToVenueResponse(saved);
     }
 
@@ -230,6 +239,23 @@ public class VenueService {
         dto.setGroundCount(groundRepository.findAllByVenueIdActive(venue.getId()).size());
         dto.setPublished(venue.isPublished());
         return dto;
+    }
+
+    private void validateCoordinates(java.math.BigDecimal latitude, java.math.BigDecimal longitude) {
+        if (latitude == null && longitude == null) {
+            return;
+        }
+        if (latitude == null || longitude == null) {
+            throw new IllegalArgumentException("Both latitude and longitude must be provided together.");
+        }
+        double lat = latitude.doubleValue();
+        double lng = longitude.doubleValue();
+        if (lat < -90.0 || lat > 90.0) {
+            throw new IllegalArgumentException("Latitude must be between -90 and 90.");
+        }
+        if (lng < -180.0 || lng > 180.0) {
+            throw new IllegalArgumentException("Longitude must be between -180 and 180.");
+        }
     }
 
     private String toSlug(String input) {

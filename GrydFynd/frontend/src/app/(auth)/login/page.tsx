@@ -21,7 +21,15 @@ export default function LoginPage() {
     try {
       const result = await login(email, password);
       if (result.success) {
-        router.push('/account');
+        let target = '/account';
+        if (typeof window !== 'undefined') {
+          const returnUrl = sessionStorage.getItem('returnUrl');
+          sessionStorage.removeItem('returnUrl');
+          if (returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//')) {
+            target = returnUrl;
+          }
+        }
+        router.push(target);
       } else {
         setError(result.error || 'Invalid email or password.');
       }

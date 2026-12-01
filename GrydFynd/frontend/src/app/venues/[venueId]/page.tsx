@@ -59,7 +59,7 @@ export default function VenueDetailPage() {
     const res = await fetchGroundAvailability(selectedGround.groundId, dateStr);
     if (res.ok && res.data) {
       setAvailability(res.data);
-    } else {
+    } else if (!res.ok) {
       setSlotsError(res.error || 'Failed to load slots');
       setAvailability(null);
     }
@@ -220,6 +220,10 @@ export default function VenueDetailPage() {
                       availability={availability}
                       groundId={selectedGround.groundId}
                       venueId={venueId}
+                      onSlotConflict={(msg) => {
+                        setSlotsError(msg + ' — Availability has been refreshed.');
+                        loadAvailability();
+                      }}
                     />
                   ) : null}
                 </>

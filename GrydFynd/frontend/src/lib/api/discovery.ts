@@ -9,6 +9,14 @@ export interface SportDto {
   sortOrder: number;
 }
 
+export interface AmenityDto {
+  id: string;
+  name: string;
+  code: string;
+  icon: string | null;
+  sortOrder: number;
+}
+
 export interface VenueSummaryDto {
   venueId: string;
   venueName: string;
@@ -76,6 +84,8 @@ export interface DiscoveryPageResponse {
   searchMode: 'GENERAL' | 'AVAILABILITY_AWARE';
 }
 
+export type SortMode = 'RELEVANCE' | 'DISTANCE_ASC' | 'PRICE_ASC' | 'PRICE_DESC' | 'NAME_ASC';
+
 export interface VenueSearchParams {
   q?: string;
   city?: string;
@@ -85,25 +95,40 @@ export interface VenueSearchParams {
   radiusKm?: number;
   minPricePaise?: number;
   maxPricePaise?: number;
+  amenityIds?: string[];
   date?: string;
   startTime?: string;
   endTime?: string;
-  sort?: 'RELEVANCE' | 'DISTANCE_ASC' | 'PRICE_ASC' | 'PRICE_DESC' | 'NAME_ASC';
+  sort?: SortMode;
   page?: number;
   size?: number;
 }
 
-function buildQuery(params: Record<string, string | number | undefined>): string {
-  const qs = Object.entries(params)
-    .filter(([, v]) => v !== undefined && v !== null && v !== '')
-    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
-    .join('&');
+function buildQuery(params: VenueSearchParams): string {
+  const sp = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v === undefined || v === null || v === '') return;
+    if (Array.isArray(v)) {
+      v.forEach((item) => {
+        if (item) sp.append(k, String(item));
+      });
+    } else {
+      sp.set(k, String(v));
+    }
+  });
+  const qs = sp.toString();
   return qs ? `?${qs}` : '';
 }
 
 export async function fetchDiscoverySports(): Promise<SportDto[]> {
   const res = await fetch(`${API_BASE}/api/v1/discovery/sports`, { cache: 'no-store' });
   if (!res.ok) throw new Error('Failed to fetch sports');
+  return res.json();
+}
+
+export async function fetchDiscoveryAmenities(): Promise<AmenityDto[]> {
+  const res = await fetch(`${API_BASE}/api/v1/discovery/amenities`, { cache: 'no-store' });
+  if (!res.ok) throw new Error('Failed to fetch amenities');
   return res.json();
 }
 
@@ -114,9 +139,18 @@ export async function fetchDiscoveryCities(): Promise<string[]> {
 }
 
 export async function searchVenues(params: VenueSearchParams): Promise<DiscoveryPageResponse> {
-  const query = buildQuery(params as Record<string, string | number | undefined>);
+  const query = buildQuery(params);
   const res = await fetch(`${API_BASE}/api/v1/discovery/venues${query}`, { cache: 'no-store' });
-  if (!res.ok) throw new Error('Failed to search venues');
+  if (!res.ok) {
+    let message = 'Failed to search venues';
+    try {
+      const body = await res.json();
+      if (body?.message) message = body.message;
+    } catch {
+      // ignore parse error
+    }
+    throw new Error(message);
+  }
   return res.json();
 }
 

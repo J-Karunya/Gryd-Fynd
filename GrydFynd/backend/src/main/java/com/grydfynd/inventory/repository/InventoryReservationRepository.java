@@ -33,6 +33,20 @@ public interface InventoryReservationRepository extends JpaRepository<InventoryR
         @Param("windowEnd")      Instant windowEnd
     );
 
+    @Query("""
+        SELECT r FROM InventoryReservation r
+        WHERE r.ground.id IN :groundIds
+          AND r.reservationStatus IN :blockingStatuses
+          AND r.startTime < :windowEnd
+          AND r.endTime   > :windowStart
+        """)
+    List<InventoryReservation> findBlockingReservationsForGrounds(
+        @Param("groundIds")        List<UUID> groundIds,
+        @Param("blockingStatuses") List<ReservationStatus> blockingStatuses,
+        @Param("windowStart")      Instant windowStart,
+        @Param("windowEnd")        Instant windowEnd
+    );
+
     /**
      * Finds HELD reservations that have passed their expiresAt, up to batchSize.
      * Used by the scheduled expiry sweep.

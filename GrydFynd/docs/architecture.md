@@ -83,9 +83,16 @@ com.grydfynd/
 │   ├── exception/               ← SlotUnavailableException, InvalidBookingStateException, IdempotencyConflictException
 │   └── enums/                   ← BookingSource, ActorType
 │
-│ ── FUTURE MODULES (not in Phase 5) ──────────────────────────
-├── marketplace/                 ← Phase 6: Customer search, discovery
-├── calendar/                    ← Phase 7: Unified Owner Calendar
+│ ── COMPLETED MILESTONES (M1–M6) ───────────────────────────
+├── discovery/                   ← Phase 6: Public Customer Marketplace & Discovery
+│   ├── controller/              ← DiscoveryController (/api/v1/discovery/**)
+│   ├── service/                 ← DiscoveryService (metadata + set-based availability-aware search)
+│   ├── repository/              ← VenueDiscoveryRepository (NamedParameterJdbcTemplate + PostGIS + pg_trgm)
+│   ├── dto/                     ← VenueSearchRequest, VenueSummaryDto, VenueDetailDto, PublicGroundDto, DiscoveryPageResponse
+│   └── enums/                   ← SortMode (RELEVANCE, DISTANCE_ASC, PRICE_ASC, PRICE_DESC, NAME_ASC)
+│
+│ ── FUTURE MODULES (M7+) ───────────────────────────────────
+├── calendar/                    ← Phase 7 (M7A REST/Maintenance, M7B WebSocket)
 ├── staff/                       ← Phase 8: Staff POS terminal
 ├── payment/                     ← Phase 9: Razorpay, webhooks
 └── analytics/                   ← Phase 10: Reporting, ML bridge

@@ -3,8 +3,8 @@ package com.grydfynd.discovery.controller;
 import com.grydfynd.discovery.dto.*;
 import com.grydfynd.discovery.enums.SortMode;
 import com.grydfynd.discovery.service.DiscoveryService;
+import com.grydfynd.venue.dto.AmenityResponse;
 import com.grydfynd.venue.dto.SportResponse;
-import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,32 +25,21 @@ public class DiscoveryController {
         this.discoveryService = discoveryService;
     }
 
-    /**
-     * GET /api/v1/discovery/sports
-     * Returns all active sports for sport-category browsing UI.
-     */
     @GetMapping("/sports")
     public ResponseEntity<List<SportResponse>> getSports() {
         return ResponseEntity.ok(discoveryService.getActiveSports());
     }
 
-    /**
-     * GET /api/v1/discovery/cities
-     * Returns distinct cities that have at least one published, active venue.
-     */
+    @GetMapping("/amenities")
+    public ResponseEntity<List<AmenityResponse>> getAmenities() {
+        return ResponseEntity.ok(discoveryService.getActiveAmenities());
+    }
+
     @GetMapping("/cities")
     public ResponseEntity<List<String>> getCities() {
         return ResponseEntity.ok(discoveryService.getPublishedCities());
     }
 
-    /**
-     * GET /api/v1/discovery/venues
-     * Paginated venue search with optional filters.
-     * Query params: q, city, sport, latitude, longitude, radiusKm,
-     *               minPricePaise, maxPricePaise, date, startTime, endTime,
-     *               sort (RELEVANCE|DISTANCE_ASC|PRICE_ASC|PRICE_DESC|NAME_ASC),
-     *               page, size
-     */
     @GetMapping("/venues")
     public ResponseEntity<DiscoveryPageResponse> searchVenues(
             @RequestParam(required = false) String q,
@@ -61,12 +50,27 @@ public class DiscoveryController {
             @RequestParam(required = false, defaultValue = "25.0") Double radiusKm,
             @RequestParam(required = false) Integer minPricePaise,
             @RequestParam(required = false) Integer maxPricePaise,
+            @RequestParam(required = false) List<UUID> amenityIds,
             @RequestParam(required = false) String date,
             @RequestParam(required = false) String startTime,
             @RequestParam(required = false) String endTime,
             @RequestParam(required = false, defaultValue = "RELEVANCE") String sort,
             @RequestParam(required = false, defaultValue = "0") int page,
             @RequestParam(required = false, defaultValue = "12") int size) {
+
+        if (page < 0) {
+            throw new IllegalArgumentException("page must be >= 0.");
+        }
+        if (size < 1 || size > 50) {
+            throw new IllegalArgumentException("size must be between 1 and 50.");
+        }
+
+        SortMode sortMode;
+        try {
+            sortMode = SortMode.valueOf(sort.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Invalid sort mode: " + sort);
+        }
 
         VenueSearchRequest req = new VenueSearchRequest();
         req.setQ(q);
@@ -77,33 +81,22 @@ public class DiscoveryController {
         req.setRadiusKm(radiusKm);
         req.setMinPricePaise(minPricePaise);
         req.setMaxPricePaise(maxPricePaise);
+        req.setAmenityIds(amenityIds);
         req.setDate(date);
         req.setStartTime(startTime);
         req.setEndTime(endTime);
-        try {
-            req.setSort(SortMode.valueOf(sort.toUpperCase()));
-        } catch (IllegalArgumentException e) {
-            req.setSort(SortMode.RELEVANCE);
-        }
-        req.setPage(Math.max(0, page));
-        req.setSize(size < 1 || size > 50 ? 12 : size);
+        req.setSort(sortMode);
+        req.setPage(page);
+        req.setSize(size);
 
         return ResponseEntity.ok(discoveryService.searchVenues(req));
     }
 
-    /**
-     * GET /api/v1/discovery/venues/{venueId}
-     * Full public venue detail including grounds.
-     */
     @GetMapping("/venues/{venueId}")
     public ResponseEntity<VenueDetailDto> getVenueDetail(@PathVariable UUID venueId) {
         return ResponseEntity.ok(discoveryService.getPublicVenueDetail(venueId));
     }
 
-    /**
-     * GET /api/v1/discovery/venues/{venueId}/grounds
-     * Public list of active grounds for a venue.
-     */
     @GetMapping("/venues/{venueId}/grounds")
     public ResponseEntity<List<PublicGroundDto>> getVenueGrounds(@PathVariable UUID venueId) {
         return ResponseEntity.ok(discoveryService.getPublicGrounds(venueId));

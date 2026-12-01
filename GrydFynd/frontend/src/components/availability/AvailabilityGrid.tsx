@@ -7,9 +7,10 @@ interface AvailabilityGridProps {
   availability: GroundAvailabilityResponse;
   groundId?: string;    // pass to enable booking flow
   venueId?: string;
+  onSlotConflict?: (message: string) => void;
 }
 
-export function AvailabilityGrid({ availability, groundId, venueId }: AvailabilityGridProps) {
+export function AvailabilityGrid({ availability, groundId, venueId, onSlotConflict }: AvailabilityGridProps) {
   const { slots, timezone, availableSlots, totalSlots } = availability;
 
   if (slots.length === 0) {
@@ -33,6 +34,7 @@ export function AvailabilityGrid({ availability, groundId, venueId }: Availabili
             timezone={timezone}
             groundId={groundId}
             venueId={venueId}
+            onSlotConflict={onSlotConflict}
           />
         ))}
       </div>

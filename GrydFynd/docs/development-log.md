@@ -1,5 +1,38 @@
 # GrydFynd — Development Log
 
+## 2026-11-30 — Milestone 6: Customer Marketplace, Discovery Engine & Quality Gate
+
+### Status: ✅ Complete
+
+---
+
+### Key Accomplishments & Deliverables
+
+1. **Database Schema & Migration (`V6__marketplace_discovery.sql`):**
+   - Enabled `postgis` and `pg_trgm` extensions on PostgreSQL 16.
+   - Added `is_published BOOLEAN NOT NULL DEFAULT FALSE`, `location GEOGRAPHY(POINT, 4326)`, GIST spatial index `idx_venues_location`, and `pg_trgm` GIN indexes (`idx_venues_name_trgm`, `idx_venues_city_trgm`).
+   - Created `venue_images` table with unique cover image constraint `uq_venue_cover_image`.
+   - Verified `V6` applied cleanly to both `grydfynd` (dev) and `grydfynd_test` (test) without modifying `V1`–`V5`.
+
+2. **Backend Discovery Module (`com.grydfynd.discovery`):**
+   - Resolved text-block compilation issue and PostgreSQL typed null parameter binding in `VenueDiscoveryRepository`.
+   - Public endpoints (`permitAll` GET in `SecurityConfig`):
+     - `GET /api/v1/discovery/sports`, `/amenities`, `/cities`, `/venues`, `/venues/{venueId}`, `/venues/{venueId}/grounds`.
+   - Filters: text search (`ILIKE` + `pg_trgm` similarity), `city`, `sport`, `minPricePaise`/`maxPricePaise`, `amenityIds` (**AND** semantics: venue must match all selected amenities), PostGIS `ST_DWithin`/`ST_Distance` radius & `DISTANCE_ASC` sorting, and deterministic pagination.
+   - **Availability-aware discovery (Mode B):** `date` + `startTime` + `endTime` uses set-based batch queries (`OperatingHoursRepository.findAllByVenueIdIn`, `PricingRuleRepository.findAllActiveByGroundIdIn`, `InventoryReservationRepository.findBlockingReservationsForGrounds`) and `PricingCalculationService` (zero N+1 queries) before pagination.
+   - **Geospatial synchronization:** `VenueService.createVenue` and `updateVenue` validate lat/lng pairs and invoke `VenueRepository.syncLocation` (`ST_MakePoint(lng, lat)` SRID 4326).
+
+3. **Frontend Marketplace (`Next.js 14 App Router`):**
+   - Homepage (`/`), `/search` (URL-state filters, GPS nearby, availability window, amenities, price, sort, pagination, skeletons, empty/error states), `/venues/[venueId]` (ground selector, `DateSelector`, `AvailabilityGrid`, `409` conflict refresh + `returnUrl` post-login redirect).
+   - `npx tsc --noEmit` (0 errors) and `npm run build` (22 routes) succeeded.
+
+4. **Automated Testing Infrastructure (`grydfynd_test`):**
+   - Configured isolated PostgreSQL 16 + PostGIS test profile (`src/test/resources/application-test.yml`).
+   - Added JUnit 5 + MockMvc + real PostgreSQL integration suites: `GrydFyndApplicationTests`, `AuthAndTenantIntegrationTest`, `InventoryAndBookingIntegrationTest` (including 10-thread concurrency & GiST exclusion across all 4 blocking states), `DiscoveryIntegrationTest`.
+   - All 8/8 tests passed (`mvn test`: 0 failures, 0 errors, 0 skipped).
+
+---
+
 ## 2026-11-30 — Phase 5: Booking Engine, Reservation Lifecycle & Concurrency Control
 
 ### Status: ✅ Complete

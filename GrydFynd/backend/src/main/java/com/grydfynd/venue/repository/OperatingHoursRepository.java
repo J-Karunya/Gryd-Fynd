@@ -17,6 +17,9 @@ public interface OperatingHoursRepository extends JpaRepository<OperatingHours, 
     @Query("SELECT oh FROM OperatingHours oh WHERE oh.ground.id = :groundId ORDER BY oh.dayOfWeek ASC, oh.openTime ASC")
     List<OperatingHours> findAllByGroundId(UUID groundId);
 
+    @Query("SELECT oh FROM OperatingHours oh WHERE oh.venue.id IN :venueIds ORDER BY oh.dayOfWeek ASC, oh.openTime ASC")
+    List<OperatingHours> findAllByVenueIdIn(List<UUID> venueIds);
+
     void deleteAllByVenueIdAndGroundIsNull(UUID venueId);
 
     void deleteAllByGroundId(UUID groundId);

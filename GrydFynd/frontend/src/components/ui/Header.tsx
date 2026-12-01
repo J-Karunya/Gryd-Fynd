@@ -35,9 +35,14 @@ export default function Header() {
 
           {/* Navigation links */}
           <nav className="hidden md:flex items-center gap-8">
-            <Link href="/#features" className="text-sm font-medium text-gray-600 hover:text-brand-600 transition-colors">
-              Features
+            <Link href="/search" className="text-sm font-medium text-gray-600 hover:text-brand-600 transition-colors">
+              Find Venues
             </Link>
+            {isAuthenticated && (
+              <Link href="/bookings" className="text-sm font-medium text-gray-600 hover:text-brand-600 transition-colors">
+                My Bookings
+              </Link>
+            )}
             {isOwner && (
               <>
                 <Link href="/owner/dashboard" className="text-sm font-medium text-brand-600 hover:text-brand-700 transition-colors">

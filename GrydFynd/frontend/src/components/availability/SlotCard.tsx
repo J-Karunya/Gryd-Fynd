@@ -11,6 +11,7 @@ interface SlotCardProps {
   timezone: string;
   groundId?: string;        // passed for booking flow
   venueId?: string;         // for redirect after hold
+  onSlotConflict?: (message: string) => void;
 }
 
 const STATUS_STYLES: Record<SlotStatus, string> = {
@@ -38,7 +39,7 @@ function formatTime(isoString: string, timezone: string): string {
   }).format(new Date(isoString));
 }
 
-export function SlotCard({ slot, timezone, groundId, venueId }: SlotCardProps) {
+export function SlotCard({ slot, timezone, groundId, venueId, onSlotConflict }: SlotCardProps) {
   const router = useRouter();
   const { isAuthenticated } = useAuth();
   const [isBooking, setIsBooking] = useState(false);
@@ -51,6 +52,9 @@ export function SlotCard({ slot, timezone, groundId, venueId }: SlotCardProps) {
     if (slot.status !== 'AVAILABLE' || !groundId || isBooking) return;
 
     if (!isAuthenticated) {
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('returnUrl', window.location.pathname + window.location.search);
+      }
       router.push('/login');
       return;
     }
@@ -69,8 +73,12 @@ export function SlotCard({ slot, timezone, groundId, venueId }: SlotCardProps) {
     if (res.ok && res.data) {
       router.push(`/checkout/${res.data.bookingId}`);
     } else if (!res.ok) {
-      setBookingError(res.error ?? 'Failed to book slot');
+      const msg = res.error ?? 'Failed to book slot';
+      setBookingError(msg);
       setIsBooking(false);
+      if (onSlotConflict) {
+        onSlotConflict(msg);
+      }
     }
   };
 

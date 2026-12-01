@@ -16,4 +16,7 @@ public interface PricingRuleRepository extends JpaRepository<PricingRule, UUID> 
 
     @Query("SELECT pr FROM PricingRule pr WHERE pr.ground.id = :groundId AND pr.active = true")
     List<PricingRule> findAllActiveByGroundId(UUID groundId);
+
+    @Query("SELECT pr FROM PricingRule pr WHERE pr.ground.id IN :groundIds AND pr.active = true")
+    List<PricingRule> findAllActiveByGroundIdIn(List<UUID> groundIds);
 }

@@ -7,8 +7,8 @@
 | 3 | Venue, Ground, Operating Hours & Pricing Management | ✅ **Complete** | Sports/Amenities catalog, Venues, Grounds, Operating Hours, Integer-Paise Pricing Rules |
 | 4 | Inventory & Availability Engine | ✅ **Complete** | Database-backed availability engine, GiST exclusion constraint, slot generation, pricing precedence |
 | 5 | Booking Engine & Concurrency | ✅ **Complete** | Hold → Confirm → Cancel state machine, idempotency, GiST concurrency control, expiry scheduler |
-| 6 | Customer Marketplace | ⏳ Upcoming | Search, discovery, Next.js marketplace UI |
-| 7 | Unified Owner Calendar | ⏳ Upcoming | Real-time calendar, WebSocket updates |
+| 6 | Customer Marketplace & Discovery | ✅ **Complete** | PostGIS + pg_trgm search, amenity AND filter, availability-aware search, Next.js marketplace UI |
+| 7 | Unified Owner Calendar (M7A: REST + Maintenance; M7B: WebSocket) | ⏳ Upcoming | Real-time calendar, maintenance blocks, WebSocket updates |
 | 8 | Staff POS & Offline Bookings | ⏳ Upcoming | Walk-in flow, phone booking, cash recording |
 | 9 | Payments & Financial Reporting | ⏳ Upcoming | Razorpay, webhooks, GST invoices, refunds |
 | 10 | Testing & Deployment Hardening | ⏳ Upcoming | Testcontainers, k6 load tests, CI/CD, AWS |
