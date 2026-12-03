@@ -87,6 +87,22 @@ public class CalendarController {
                 calendarQueryService.getEventDetail(principal.getId(), tenantId, reservationId));
     }
 
+    @PostMapping("/events/{reservationId}/cancellation-preview")
+    public ResponseEntity<com.grydfynd.payment.dto.CancellationPreviewResponse> previewReservationCancellation(
+            @PathVariable UUID tenantId,
+            @PathVariable UUID reservationId,
+            @RequestBody(required = false) com.grydfynd.payment.dto.CancellationPreviewRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+
+        var calc = cancellationService.previewTenantCancellation(
+                tenantId,
+                reservationId,
+                principal.getId(),
+                request != null ? request.reasonCode() : null
+        );
+        return ResponseEntity.ok(com.grydfynd.payment.service.RefundQueryService.toPreviewDto(calc));
+    }
+
     @PostMapping("/events/{reservationId}/cancel")
     public ResponseEntity<CalendarEventDetailResponse> cancelReservation(
             @PathVariable UUID tenantId,
@@ -97,7 +113,15 @@ public class CalendarController {
         String reason = request != null ? request.getReason() : null;
         String notes = request != null ? request.getNotes() : null;
         BookingDetails cancelled = cancellationService.cancelReservationByTenantActor(
-                tenantId, reservationId, principal.getId(), reason, notes);
+                tenantId,
+                reservationId,
+                principal.getId(),
+                reason,
+                notes,
+                request != null ? request.getReasonCode() : null,
+                request != null ? request.getExpectedRefundPaise() : null,
+                request != null ? request.getIdempotencyKey() : null
+        );
 
         return ResponseEntity.ok(
                 calendarQueryService.getEventDetail(

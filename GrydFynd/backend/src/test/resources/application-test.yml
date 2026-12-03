@@ -27,9 +27,16 @@ grydfynd:
   payment:
     gateway-enabled: false
     simulated-gateway-enabled: false
+    production-refund-enabled: false
     max-payment-pending-extension-minutes: 5
     payment-order-validity-minutes: 5
     unresolved-recovery-interval-ms: 60000
+    refund-dispatch-batch-size: 25
+    reconciliation-batch-size: 25
+    reconciliation-lease-seconds: 60
+    reconciliation-initial-delay-seconds: 30
+    reconciliation-max-delay-seconds: 900
+    reconciliation-max-attempts: 10
     webhook-retry-delay-seconds: 15
     webhook-max-retries: 5
     razorpay:

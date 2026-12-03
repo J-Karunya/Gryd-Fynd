@@ -31,11 +31,21 @@ export async function confirmBooking(bookingId: string): Promise<ApiResponse<Boo
  */
 export async function cancelBooking(
   bookingId: string,
-  reason?: string
+  reason?: string,
+  options?: {
+    reasonCode?: string;
+    expectedRefundPaise?: number;
+    idempotencyKey?: string;
+  }
 ): Promise<ApiResponse<BookingResponse>> {
   return apiFetch<BookingResponse>(`/api/v1/bookings/${bookingId}/cancel`, {
     method: 'POST',
-    body: JSON.stringify({ reason: reason ?? null }),
+    body: JSON.stringify({
+      reason: reason ?? null,
+      reasonCode: options?.reasonCode ?? undefined,
+      expectedRefundPaise: options?.expectedRefundPaise ?? undefined,
+      idempotencyKey: options?.idempotencyKey ?? undefined,
+    }),
   });
 }
 

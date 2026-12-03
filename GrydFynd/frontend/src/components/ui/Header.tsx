@@ -17,6 +17,9 @@ export default function Header() {
     user?.memberships?.some(
       (m: TenantMembership) => m.role === 'VENUE_OWNER' || m.role === 'VENUE_MANAGER'
     );
+  const isFinance =
+    user?.globalRoles?.includes('FINANCE_MANAGER') ||
+    user?.memberships?.some((m: TenantMembership) => m.role === 'FINANCE_MANAGER');
   const isStaff =
     user?.globalRoles?.includes('GROUND_STAFF') ||
     user?.memberships?.some((m: TenantMembership) => m.role === 'GROUND_STAFF');
@@ -60,7 +63,15 @@ export default function Header() {
                 <Link href="/owner/venues" className="text-sm font-medium text-gray-600 hover:text-brand-600 transition-colors">
                   Venues & Grounds
                 </Link>
+                <Link href="/owner/refunds" className="text-sm font-medium text-gray-600 hover:text-brand-600 transition-colors">
+                  Refunds
+                </Link>
               </>
+            )}
+            {(isOwner || isFinance || isAdmin) && (
+              <Link href="/admin/finance/reconciliation" className="text-sm font-medium text-indigo-600 hover:text-indigo-700 transition-colors">
+                Reconciliation
+              </Link>
             )}
             {isStaff && !isOwner && (
               <>

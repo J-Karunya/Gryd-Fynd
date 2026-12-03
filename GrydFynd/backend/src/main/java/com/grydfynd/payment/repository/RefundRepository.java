@@ -29,6 +29,8 @@ public interface RefundRepository extends JpaRepository<Refund, UUID> {
 
     Optional<Refund> findByGatewayProviderAndGatewayRefundId(String gatewayProvider, String gatewayRefundId);
 
+    Optional<Refund> findByRefundReference(String refundReference);
+
     Optional<Refund> findByCompensationId(UUID compensationId);
 
     @Query("""

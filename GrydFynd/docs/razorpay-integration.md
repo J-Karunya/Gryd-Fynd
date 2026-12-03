@@ -53,5 +53,6 @@ RAZORPAY_WEBHOOK_SECRET=
 2. Set `PAYMENT_GATEWAY_ENABLED=true`, `PAYMENT_SIMULATED_ENABLED=false`, `RAZORPAY_TEST_MODE=true`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` in local `.env` (never commit secrets).
 3. Configure Razorpay webhook URL `/api/v1/webhooks/razorpay` (via tunnel/ngrok in local dev) subscribing to `payment.captured`, `payment.authorized`, `payment.failed`, and `order.paid`.
 4. Current verification status:
-   - **WireMock Adapter & Contract Verification:** Complete & passing (`PaymentGatewayWireMockIntegrationTest`).
+   - **WireMock Adapter & Contract Verification:** Complete & passing (`PaymentGatewayWireMockIntegrationTest` & `RefundGatewayAndWebhookWireMockIntegrationTest` covering Orders, Payments, Refunds, & Refund Webhooks).
+   - **Production Refund Safeguard:** `PAYMENT_PRODUCTION_REFUND_ENABLED=false` by default; production profiles block real Razorpay refund execution until commercial approval.
    - **Live Razorpay Sandbox Verification:** **BLOCKED — CREDENTIALS REQUIRED**.

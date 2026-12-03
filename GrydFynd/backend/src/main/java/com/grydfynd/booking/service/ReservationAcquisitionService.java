@@ -73,6 +73,7 @@ public class ReservationAcquisitionService {
     private final InventoryReservationRepository reservationRepository;
     private final BookingDetailsRepository bookingDetailsRepository;
     private final ReservationAuditEventRepository auditRepository;
+    private final CancellationPolicyService cancellationPolicyService;
     private final ApplicationEventPublisher eventPublisher;
 
     public ReservationAcquisitionService(
@@ -83,6 +84,7 @@ public class ReservationAcquisitionService {
             InventoryReservationRepository reservationRepository,
             BookingDetailsRepository bookingDetailsRepository,
             ReservationAuditEventRepository auditRepository,
+            CancellationPolicyService cancellationPolicyService,
             ApplicationEventPublisher eventPublisher) {
         this.groundRepository = groundRepository;
         this.operatingHoursRepository = operatingHoursRepository;
@@ -91,6 +93,7 @@ public class ReservationAcquisitionService {
         this.reservationRepository = reservationRepository;
         this.bookingDetailsRepository = bookingDetailsRepository;
         this.auditRepository = auditRepository;
+        this.cancellationPolicyService = cancellationPolicyService;
         this.eventPublisher = eventPublisher;
     }
 
@@ -231,6 +234,7 @@ public class ReservationAcquisitionService {
         booking.setPriceSnapshotPaise(matchedRule.getPricePaise());
         booking.setPricingRule(matchedRule);
         BookingDetails saved = bookingDetailsRepository.save(booking);
+        cancellationPolicyService.capturePolicySnapshot(saved);
 
         recordAudit(
                 reservation,
@@ -298,6 +302,7 @@ public class ReservationAcquisitionService {
         booking.setExternalPlatformName(params.externalPlatformName());
         booking.setExternalBookingReference(params.externalBookingReference());
         BookingDetails saved = bookingDetailsRepository.save(booking);
+        cancellationPolicyService.capturePolicySnapshot(saved);
 
         String auditReason = "Assisted booking confirmed (" + params.bookingSource().name() + ")";
         if (params.externalPlatformName() != null && !params.externalPlatformName().isBlank()) {

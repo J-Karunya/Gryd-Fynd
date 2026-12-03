@@ -9,6 +9,9 @@ import com.grydfynd.booking.service.BookingCancellationService;
 import com.grydfynd.booking.service.BookingConfirmationService;
 import com.grydfynd.booking.service.BookingHoldService;
 import com.grydfynd.booking.service.BookingService;
+import com.grydfynd.payment.dto.CancellationPreviewRequest;
+import com.grydfynd.payment.dto.CancellationPreviewResponse;
+import com.grydfynd.payment.service.RefundQueryService;
 import com.grydfynd.auth.security.UserPrincipal;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -68,8 +71,26 @@ public class BookingController {
     }
 
     /**
+     * POST /api/v1/bookings/{bookingId}/cancellation-preview
+     * Evaluates cancellation policy snapshot, tier %, and exact refund vs cancellation charge.
+     */
+    @PostMapping("/{bookingId}/cancellation-preview")
+    public ResponseEntity<CancellationPreviewResponse> previewCancellation(
+            @PathVariable UUID bookingId,
+            @RequestBody(required = false) CancellationPreviewRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+
+        var calc = cancellationService.previewCustomerCancellation(
+                bookingId,
+                principal.getId(),
+                request != null ? request.reasonCode() : null
+        );
+        return ResponseEntity.ok(RefundQueryService.toPreviewDto(calc));
+    }
+
+    /**
      * POST /api/v1/bookings/{bookingId}/cancel
-     * Cancels a HELD or CONFIRMED booking.
+     * Cancels a HELD, PAYMENT_PENDING, or CONFIRMED booking (including paid bookings per policy).
      */
     @PostMapping("/{bookingId}/cancel")
     public ResponseEntity<BookingResponse> cancelBooking(
@@ -78,7 +99,14 @@ public class BookingController {
             @AuthenticationPrincipal UserPrincipal principal) {
 
         String reason = (request != null) ? request.getReason() : null;
-        BookingDetails booking = cancellationService.cancelBooking(bookingId, principal.getId(), reason);
+        BookingDetails booking = cancellationService.cancelBooking(
+                bookingId,
+                principal.getId(),
+                reason,
+                request != null ? request.getReasonCode() : null,
+                request != null ? request.getExpectedRefundPaise() : null,
+                request != null ? request.getIdempotencyKey() : null
+        );
         return ResponseEntity.ok(bookingService.toResponse(booking));
     }
 

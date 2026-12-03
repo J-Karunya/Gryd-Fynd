@@ -224,12 +224,20 @@ class OfflinePaymentAndConcurrencyIntegrationTest {
                         .content("{\"method\":\"CASH\",\"amountPaise\":50000}"))
                 .andExpect(status().isUnprocessableEntity());
 
-        // 4. Paid booking cancellation rejected safely without faking refund
+        // 4. M9B unlocks paid-booking cancellation: releases slot -> CANCELLED and creates REQUESTED offline refunds (never fake PROCESSED)
         mockMvc.perform(post("/api/v1/tenants/" + tenant.getId() + "/pos/bookings/" + bookingId + "/cancel")
                         .header("Authorization", "Bearer " + tokOwner)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reason\":\"Customer asked to cancel\"}"))
-                .andExpect(status().isConflict());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reservationStatus").value("CANCELLED"));
+
+        mockMvc.perform(get("/api/v1/bookings/" + bookingId + "/refunds")
+                        .header("Authorization", "Bearer " + tokOwner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].refundStatus").value("REQUESTED"))
+                .andExpect(jsonPath("$[0].verificationType").value("STAFF_RECORDED"));
 
         // 5. Daily summary reflects ₹400 cash & ₹800 UPI received today for owner
         LocalDate todayIst = LocalDate.now(IST);

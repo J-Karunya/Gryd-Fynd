@@ -79,9 +79,16 @@ grydfynd:
   payment:
     gateway-enabled: ${PAYMENT_GATEWAY_ENABLED:false}
     simulated-gateway-enabled: ${PAYMENT_SIMULATED_ENABLED:false}
+    production-refund-enabled: ${PAYMENT_PRODUCTION_REFUND_ENABLED:false}
     max-payment-pending-extension-minutes: ${PAYMENT_MAX_EXTENSION_MINUTES:5}
     payment-order-validity-minutes: ${PAYMENT_ORDER_VALIDITY_MINUTES:5}
     unresolved-recovery-interval-ms: ${PAYMENT_RECOVERY_INTERVAL_MS:30000}
+    refund-dispatch-batch-size: ${PAYMENT_REFUND_DISPATCH_BATCH_SIZE:25}
+    reconciliation-batch-size: ${PAYMENT_RECONCILIATION_BATCH_SIZE:25}
+    reconciliation-lease-seconds: ${PAYMENT_RECONCILIATION_LEASE_SECONDS:60}
+    reconciliation-initial-delay-seconds: ${PAYMENT_RECONCILIATION_INITIAL_DELAY_SECONDS:30}
+    reconciliation-max-delay-seconds: ${PAYMENT_RECONCILIATION_MAX_DELAY_SECONDS:900}
+    reconciliation-max-attempts: ${PAYMENT_RECONCILIATION_MAX_ATTEMPTS:10}
     webhook-retry-delay-seconds: ${PAYMENT_WEBHOOK_RETRY_DELAY_SECONDS:15}
     webhook-max-retries: ${PAYMENT_WEBHOOK_MAX_RETRIES:5}
     razorpay:

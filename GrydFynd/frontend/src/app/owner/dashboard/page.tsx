@@ -120,6 +120,12 @@ function OwnerDashboardContent() {
               📅 Unified Calendar
             </Link>
             <Link
+              href="/owner/refunds"
+              className="btn-secondary text-xs px-3.5 py-2 rounded-lg font-medium shadow-sm"
+            >
+              💸 Refunds & Policy
+            </Link>
+            <Link
               href="/owner/venues"
               className="btn-secondary text-xs px-3.5 py-2 rounded-lg font-medium shadow-sm"
             >

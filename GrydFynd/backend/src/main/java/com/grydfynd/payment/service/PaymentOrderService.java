@@ -19,6 +19,7 @@ import com.grydfynd.payment.dto.PaymentOrderResponse;
 import com.grydfynd.payment.entity.PaymentAttempt;
 import com.grydfynd.payment.enums.BookingPaymentOutcome;
 import com.grydfynd.payment.enums.PaymentAttemptStatus;
+import com.grydfynd.payment.enums.ReconciliationWorkType;
 import com.grydfynd.payment.exception.GatewayRejectedException;
 import com.grydfynd.payment.exception.GatewayTimeoutException;
 import com.grydfynd.payment.exception.GatewayUnavailableException;
@@ -62,6 +63,7 @@ public class PaymentOrderService {
     private final PaymentRecordRepository paymentRecordRepository;
     private final ReservationAuditEventRepository auditRepository;
     private final UserRepository userRepository;
+    private final ReconciliationQueueService reconciliationQueueService;
     private final ApplicationEventPublisher eventPublisher;
 
     public PaymentOrderService(
@@ -74,6 +76,7 @@ public class PaymentOrderService {
             PaymentRecordRepository paymentRecordRepository,
             ReservationAuditEventRepository auditRepository,
             UserRepository userRepository,
+            ReconciliationQueueService reconciliationQueueService,
             ApplicationEventPublisher eventPublisher) {
         this.txTemplate = new TransactionTemplate(transactionManager);
         this.properties = properties;
@@ -84,6 +87,7 @@ public class PaymentOrderService {
         this.paymentRecordRepository = paymentRecordRepository;
         this.auditRepository = auditRepository;
         this.userRepository = userRepository;
+        this.reconciliationQueueService = reconciliationQueueService;
         this.eventPublisher = eventPublisher;
     }
 
@@ -385,6 +389,13 @@ public class PaymentOrderService {
                 attempt.setNextRecoveryAt(now.plusSeconds(15));
                 attempt.setUpdatedAt(now);
                 attemptRepository.save(attempt);
+                reconciliationQueueService.enqueueWork(
+                        ReconciliationWorkType.PAYMENT_ATTEMPT_RECOVERY,
+                        attempt.getId(),
+                        attempt.getTenant(),
+                        attempt.getBooking(),
+                        now.plusSeconds(15)
+                );
                 log.warn("Payment attempt marked AMBIGUOUS [attemptId={}, reason={}]", attemptId, code);
             }
         });

@@ -6,7 +6,8 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { BookingSummary } from '@/components/booking/BookingSummary';
 import { HoldCountdown } from '@/components/booking/HoldCountdown';
 import { BookingStatusBadge } from '@/components/booking/BookingStatusBadge';
-import { CancellationDialog } from '@/components/booking/CancellationDialog';
+import { CancellationDialog, type CancellationConfirmPayload } from '@/components/booking/CancellationDialog';
+import { RefundStatusTimeline } from '@/components/booking/RefundStatusTimeline';
 import { fetchBookingDetail, cancelBooking } from '@/lib/api/bookings';
 import {
   fetchBookingPaymentStatus,
@@ -359,11 +360,15 @@ function CheckoutContent() {
     );
   };
 
-  const handleCancel = async (reason: string) => {
+  const handleCancel = async (reason: string, details?: CancellationConfirmPayload) => {
     if (!booking) return;
     setIsCancelling(true);
     setShowCancel(false);
-    const res = await cancelBooking(booking.bookingId, reason);
+    const res = await cancelBooking(booking.bookingId, reason, {
+      reasonCode: 'CUSTOMER_REQUESTED',
+      expectedRefundPaise: details?.expectedRefundPaise,
+      idempotencyKey: details?.idempotencyKey,
+    });
     if (res.ok && res.data) {
       setBooking(res.data);
       setSimModalOpen(false);
@@ -483,12 +488,26 @@ function CheckoutContent() {
                           <span>{comp.compensationType}</span>
                           <span>{formatPaise(comp.amountPaise)}</span>
                         </div>
-                        <div className="text-[11px] text-amber-700 mt-0.5">
-                          Refund Queue Status: <span className="font-mono font-semibold">{comp.status}</span>
+                        <div className="text-[11px] text-amber-700 mt-0.5 flex flex-wrap gap-x-3">
+                          <span>
+                            Queue Status: <span className="font-mono font-semibold">{comp.status}</span>
+                          </span>
+                          {comp.linkedRefundReference && (
+                            <span>
+                              Refund:{' '}
+                              <span className="font-mono font-semibold">
+                                {comp.linkedRefundReference} ({comp.linkedRefundStatus})
+                              </span>
+                            </span>
+                          )}
                         </div>
                       </div>
                     ))}
                   </div>
+                )}
+
+                {paymentStatus?.refunds && paymentStatus.refunds.length > 0 && (
+                  <RefundStatusTimeline refunds={paymentStatus.refunds} />
                 )}
 
                 {/* Active Attempt / Recovery panel on PAYMENT_PENDING */}
@@ -618,7 +637,23 @@ function CheckoutContent() {
                           {paymentStatus.payments[0].paymentMethod} ({paymentStatus.payments[0].verificationType})
                         </p>
                       )}
+                      {paymentStatus && (paymentStatus.refundedPaise ?? 0) > 0 && (
+                        <p className="text-xs text-blue-700 mt-1 font-semibold">
+                          Refunded {formatPaise(paymentStatus.refundedPaise ?? 0)}
+                        </p>
+                      )}
                     </div>
+                    {booking.cancellable && (
+                      <button
+                        type="button"
+                        data-testid="open-cancel-modal-btn"
+                        onClick={() => setShowCancel(true)}
+                        disabled={isCancelling}
+                        className="w-full rounded-xl border border-red-300 bg-white py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                      >
+                        Cancel Booking & View Refund Preview
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -733,6 +768,7 @@ function CheckoutContent() {
 
         <CancellationDialog
           open={showCancel}
+          bookingId={booking?.bookingId}
           onClose={() => setShowCancel(false)}
           onConfirm={handleCancel}
           isLoading={isCancelling}

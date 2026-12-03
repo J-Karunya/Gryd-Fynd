@@ -106,6 +106,22 @@ public class PosController {
         return ResponseEntity.ok(posQueryService.getBookingDetail(tenantId, bookingId, principal.getId()));
     }
 
+    @PostMapping("/bookings/{bookingId}/cancellation-preview")
+    public ResponseEntity<com.grydfynd.payment.dto.CancellationPreviewResponse> previewPosCancellation(
+            @PathVariable UUID tenantId,
+            @PathVariable UUID bookingId,
+            @RequestBody(required = false) com.grydfynd.payment.dto.CancellationPreviewRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        AssistedBookingResponse current = posQueryService.getBookingDetail(tenantId, bookingId, principal.getId());
+        var calc = cancellationService.previewTenantCancellation(
+                tenantId,
+                current.getReservationId(),
+                principal.getId(),
+                request != null ? request.reasonCode() : null
+        );
+        return ResponseEntity.ok(com.grydfynd.payment.service.RefundQueryService.toPreviewDto(calc));
+    }
+
     @PostMapping("/bookings/{bookingId}/cancel")
     public ResponseEntity<AssistedBookingResponse> cancelPosBooking(
             @PathVariable UUID tenantId,
@@ -117,7 +133,15 @@ public class PosController {
         String reason = request != null ? request.getReason() : null;
         String notes = request != null ? request.getNotes() : null;
         BookingDetails cancelled = cancellationService.cancelReservationByTenantActor(
-                tenantId, current.getReservationId(), principal.getId(), reason, notes);
+                tenantId,
+                current.getReservationId(),
+                principal.getId(),
+                reason,
+                notes,
+                request != null ? request.getReasonCode() : null,
+                request != null ? request.getExpectedRefundPaise() : null,
+                request != null ? request.getIdempotencyKey() : null
+        );
         return ResponseEntity.ok(posQueryService.getBookingDetail(tenantId, cancelled.getId(), principal.getId()));
     }
 

@@ -6,9 +6,13 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { BookingSummary } from '@/components/booking/BookingSummary';
 import { HoldCountdown } from '@/components/booking/HoldCountdown';
 import { BookingStatusBadge } from '@/components/booking/BookingStatusBadge';
-import { CancellationDialog } from '@/components/booking/CancellationDialog';
+import { CancellationDialog, type CancellationConfirmPayload } from '@/components/booking/CancellationDialog';
+import { RefundStatusTimeline } from '@/components/booking/RefundStatusTimeline';
 import { fetchBookingDetail, cancelBooking } from '@/lib/api/bookings';
+import { fetchBookingPaymentStatus } from '@/lib/api/payments';
 import type { BookingResponse } from '@/types/booking';
+import type { BookingPaymentStatusResponse } from '@/types/payment';
+import { formatPaise } from '@/lib/calendar/timezone';
 import Header from '@/components/ui/Header';
 import Footer from '@/components/ui/Footer';
 
@@ -18,6 +22,7 @@ function BookingDetailContent() {
   const bookingId = params.bookingId as string;
 
   const [booking, setBooking] = useState<BookingResponse | null>(null);
+  const [paymentStatus, setPaymentStatus] = useState<BookingPaymentStatusResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isActing, setIsActing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,24 +30,35 @@ function BookingDetailContent() {
 
   const load = useCallback(async () => {
     if (!bookingId) return;
-    const res = await fetchBookingDetail(bookingId);
-    if (res.ok && res.data) {
-      setBooking(res.data);
-    } else if (!res.ok) {
-      setError(res.error ?? 'Failed to load booking');
+    const [bRes, pRes] = await Promise.all([
+      fetchBookingDetail(bookingId),
+      fetchBookingPaymentStatus(bookingId),
+    ]);
+    if (bRes.ok && bRes.data) {
+      setBooking(bRes.data);
+    } else if (!bRes.ok) {
+      setError(bRes.error ?? 'Failed to load booking');
+    }
+    if (pRes.ok && pRes.data) {
+      setPaymentStatus(pRes.data);
     }
     setIsLoading(false);
   }, [bookingId]);
 
   useEffect(() => { load(); }, [load]);
 
-  const handleCancel = async (reason: string) => {
+  const handleCancel = async (reason: string, details?: CancellationConfirmPayload) => {
     if (!booking) return;
     setIsActing(true);
+    setError(null);
     setShowCancel(false);
-    const res = await cancelBooking(booking.bookingId, reason);
+    const res = await cancelBooking(booking.bookingId, reason, {
+      reasonCode: 'CUSTOMER_REQUESTED',
+      expectedRefundPaise: details?.expectedRefundPaise,
+      idempotencyKey: details?.idempotencyKey,
+    });
     if (res.ok && res.data) {
-      setBooking(res.data);
+      await load();
     } else if (!res.ok) {
       setError(res.error ?? 'Cancellation failed');
     }
@@ -93,6 +109,31 @@ function BookingDetailContent() {
 
                 <BookingSummary booking={booking} />
 
+                {paymentStatus && (paymentStatus.paidPaise > 0 || (paymentStatus.refunds && paymentStatus.refunds.length > 0)) && (
+                  <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-2 text-xs">
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Valid Paid</span>
+                      <span className="font-semibold text-gray-900">{formatPaise(paymentStatus.paidPaise)}</span>
+                    </div>
+                    {(paymentStatus.refundedPaise ?? 0) > 0 && (
+                      <div className="flex justify-between text-emerald-700 font-semibold">
+                        <span>Refunded</span>
+                        <span>{formatPaise(paymentStatus.refundedPaise ?? 0)}</span>
+                      </div>
+                    )}
+                    {(paymentStatus.pendingRefundPaise ?? 0) > 0 && (
+                      <div className="flex justify-between text-amber-700 font-semibold">
+                        <span>Refund In Progress / Pending</span>
+                        <span>{formatPaise(paymentStatus.pendingRefundPaise ?? 0)}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {paymentStatus?.refunds && paymentStatus.refunds.length > 0 && (
+                  <RefundStatusTimeline refunds={paymentStatus.refunds} />
+                )}
+
                 {booking.cancellable && (
                   <button
                     onClick={() => setShowCancel(true)}
@@ -123,6 +164,7 @@ function BookingDetailContent() {
 
         <CancellationDialog
           open={showCancel}
+          bookingId={booking?.bookingId}
           onClose={() => setShowCancel(false)}
           onConfirm={handleCancel}
           isLoading={isActing}
