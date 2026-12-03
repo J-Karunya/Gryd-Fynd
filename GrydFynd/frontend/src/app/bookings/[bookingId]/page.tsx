@@ -12,7 +12,7 @@ import type { BookingResponse } from '@/types/booking';
 import Header from '@/components/ui/Header';
 import Footer from '@/components/ui/Footer';
 
-export default function BookingDetailPage() {
+function BookingDetailContent() {
   const params = useParams();
   const router = useRouter();
   const bookingId = params.bookingId as string;
@@ -50,7 +50,6 @@ export default function BookingDetailPage() {
   };
 
   return (
-    <ProtectedRoute>
       <div className="flex min-h-screen flex-col bg-gray-50">
         <Header />
         <main className="flex-1 py-8">
@@ -73,14 +72,24 @@ export default function BookingDetailPage() {
               <div className="space-y-5">
                 <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
                   <BookingStatusBadge status={booking.bookingStatus} />
-                  {booking.bookingStatus === 'HELD' && booking.expiresAt && booking.serverTime && (
-                    <HoldCountdown
-                      expiresAt={booking.expiresAt}
-                      serverTime={booking.serverTime}
-                      onExpired={load}
-                    />
-                  )}
+                  {(booking.bookingStatus === 'HELD' || booking.bookingStatus === 'PAYMENT_PENDING') &&
+                    booking.expiresAt &&
+                    booking.serverTime && (
+                      <HoldCountdown
+                        expiresAt={booking.expiresAt}
+                        serverTime={booking.serverTime}
+                        onExpired={load}
+                      />
+                    )}
                 </div>
+
+                {booking.paymentOutcome === 'CONFLICT_REFUND_REQUIRED' && (
+                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs font-medium text-amber-900">
+                    A late or conflicting payment was captured for this reservation. Automatic slot
+                    re-acquisition is disabled and a refund requirement has been queued. Open Checkout
+                    for full status details.
+                  </div>
+                )}
 
                 <BookingSummary booking={booking} />
 
@@ -119,6 +128,13 @@ export default function BookingDetailPage() {
           isLoading={isActing}
         />
       </div>
+  );
+}
+
+export default function BookingDetailPage() {
+  return (
+    <ProtectedRoute>
+      <BookingDetailContent />
     </ProtectedRoute>
   );
 }

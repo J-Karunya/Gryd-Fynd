@@ -23,6 +23,8 @@ public class BookingResponse {
     private String currency;
     private String bookingSource;
     private Instant expiresAt;          // null once confirmed/cancelled
+    private Instant paymentDeadlineAt;
+    private String paymentOutcome;
     private Instant confirmedAt;
     private Instant cancelledAt;
     private String cancellationReason;
@@ -83,6 +85,12 @@ public class BookingResponse {
 
     public Instant getExpiresAt() { return expiresAt; }
     public void setExpiresAt(Instant expiresAt) { this.expiresAt = expiresAt; }
+
+    public Instant getPaymentDeadlineAt() { return paymentDeadlineAt; }
+    public void setPaymentDeadlineAt(Instant paymentDeadlineAt) { this.paymentDeadlineAt = paymentDeadlineAt; }
+
+    public String getPaymentOutcome() { return paymentOutcome; }
+    public void setPaymentOutcome(String paymentOutcome) { this.paymentOutcome = paymentOutcome; }
 
     public Instant getConfirmedAt() { return confirmedAt; }
     public void setConfirmedAt(Instant confirmedAt) { this.confirmedAt = confirmedAt; }

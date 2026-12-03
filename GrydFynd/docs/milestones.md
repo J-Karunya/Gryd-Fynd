@@ -8,7 +8,8 @@
 | 4 | Inventory & Availability Engine | ✅ **Complete** | Database-backed availability engine, GiST exclusion constraint, slot generation, pricing precedence |
 | 5 | Booking Engine & Concurrency | ✅ **Complete** | Hold → Confirm → Cancel state machine, idempotency, GiST concurrency control, expiry scheduler |
 | 6 | Customer Marketplace & Discovery | ✅ **Complete** | PostGIS + pg_trgm search, amenity AND filter, availability-aware search, Next.js marketplace UI |
-| 7 | Unified Owner Calendar (M7A: REST + Maintenance; M7B: WebSocket) | ⏳ Upcoming | Real-time calendar, maintenance blocks, WebSocket updates |
+| 7A | Unified Owner Calendar (REST & Maintenance) | ✅ **Complete** | V7 `maintenance_details`, Day/Week/Month calendar API & UI, Maintenance CRUD, Owner Cancel, 14 PG tests |
+| 7B | Unified Owner Calendar (WebSocket Sync) | ⏳ Upcoming | Real-time STOMP/WebSocket calendar push updates |
 | 8 | Staff POS & Offline Bookings | ⏳ Upcoming | Walk-in flow, phone booking, cash recording |
 | 9 | Payments & Financial Reporting | ⏳ Upcoming | Razorpay, webhooks, GST invoices, refunds |
 | 10 | Testing & Deployment Hardening | ⏳ Upcoming | Testcontainers, k6 load tests, CI/CD, AWS |
@@ -156,3 +157,75 @@
 - [x] Documentation created/updated (`docs/booking-engine.md`, `docs/architecture.md`, `docs/milestones.md`, `docs/development-log.md`).
 - [x] Frontend Next.js 14 integration (`/checkout/[bookingId]`, `/bookings`, `/bookings/[bookingId]`, interactive `SlotCard` hold creation) — production build succeeded across all 19 routes.
 - [x] Live integration & concurrency verification passed (5-way parallel race: 1 × `201`, 4 × `409`; idempotency replay & `422` conflict; confirm → `UNAVAILABLE`; cancel → `AVAILABLE`; adjacent half-open slots).
+
+---
+
+## Milestone 7A — Unified Owner Calendar & Maintenance Management
+
+**Status: ✅ Complete**  
+**Completed:** 2026-12-01
+
+### Acceptance Criteria
+- [x] Flyway migration `V7__calendar_and_maintenance.sql` applied (`maintenance_details` 1:1 with `inventory_reservations`, `idx_maintenance_details_tenant`, `idx_inv_res_tenant_time`).
+- [x] Shared authorization & row-locking (`TenantAccessService`, `InventoryReservationRepository.findByIdForUpdate`).
+- [x] Maintenance CRUD (`MaintenanceService`, `MaintenanceController`): create, list (including history), edit, and release (`MAINTENANCE → CANCELLED`), preserving PostgreSQL GiST exclusion constraint.
+- [x] Owner-initiated booking cancellation (`BookingCancellationService.cancelReservationByTenantActor`) reusing the single cancellation lifecycle.
+- [x] Calendar projection & operational summaries (`CalendarController`, `CalendarQueryService`, `CalendarSummaryService`, `CalendarQueryRepository`).
+- [x] Next.js `/owner/calendar` UI (Day multi-ground grid, Week view, Month view, Filters, Summary, Details Drawer, Maintenance & Cancellation Modals, 30s visibility-aware REST polling).
+- [x] Automated JUnit 5 + PostgreSQL integration suite: 14/14 tests passed (`BUILD SUCCESS`).
+- [x] Frontend `tsc --noEmit`, `next lint`, and `next build` succeeded across all 23 routes.
+
+---
+
+## Milestone 7B — Real-Time WebSocket Calendar Synchronization
+
+**Status: ✅ Complete**  
+**Completed:** 2026-12-01
+
+### Acceptance Criteria
+- [x] Spring WebSocket + native STOMP (`/ws`) configured (`WebSocketConfig`, explicit `CORS_ALLOWED_ORIGINS`, `10s` heartbeats, `64 KB` message limit, max `1000` total / `10` per-user sessions).
+- [x] Strict WebSocket authentication & topic ACL (`StompAuthenticationInterceptor` validating Bearer JWT + `.requireIssuer(...)` in STOMP `CONNECT`; `StompAuthorizationInterceptor` deny-by-default regex topic ACL + rejecting all client `SEND` frames; `WebSocketSessionRegistry` with `4403` immediate revocation & `5s` `4401`/`4403` expiry/suspension sweep).
+- [x] Transactional `AFTER_COMMIT` domain event pipeline (`CalendarChangedEvent`, `CalendarNotificationPublisher`, `CalendarEventListener` with zero JPA entities / zero PII) wired into `BookingHoldService`, `BookingConfirmationService`, `BookingCancellationService`, `ReservationExpiryService`, `MaintenanceService`, `OperatingHoursService`, `GroundService`, `VenueService`, and `TenantService`.
+- [x] Frontend `@stomp/stompjs` sync & UI (`useCalendarRealtime`, `stompClient.ts`, `calendarRealtime.ts`, `reconnectPolicy.ts`, `CalendarConnectionStatus`, `AuthProvider.refreshSession()`, `useOwnerCalendar` 350ms/1500ms coalesced refresh + `60s` live / `30s` fallback polling).
+- [x] Automated backend JUnit 5 PostgreSQL integration suite: **17/17 tests passed** (`0` failures, `0` errors, `0` skipped — including `WebSocketSecurityAndStompIntegrationTest` and `RealtimeTransactionalEventIntegrationTest`).
+- [x] Playwright Chromium multi-session E2E suite (`npm run test:e2e`): **2/2 tests passed** (`0` failed — live customer booking sync, maintenance lifecycle sync, owner cancellation sync, week/month views, offline recovery, and membership revocation).
+- [x] Frontend `tsc --noEmit`, `next lint`, and `next build` succeeded across all 23 routes (`0` errors).
+- [x] Documentation updated (`docs/realtime-calendar.md`, `architecture.md`, `milestones.md`, `development-log.md`, `roadmap-alignment.md`, `feature-traceability-matrix.md`, `architecture-decisions.md`, `unified-calendar.md`).
+
+---
+
+## Milestone 8 — Staff POS, Guest Customers & Multi-Channel Booking Management
+
+**Status: ✅ Complete**  
+**Completed:** 2026-12-01
+
+### Acceptance Criteria
+- [x] Flyway migration `V8__assisted_bookings_and_guest_customers.sql` applied on `grydfynd` & `grydfynd_test` (`booking_details.customer_id` nullable with name/phone/email snapshots, `created_by_user_id`, external platform metadata + `uq_booking_external_ref_tenant`, `payment_records`, `staff_ground_assignments`, `tenant_memberships.can_collect_offline_payments`).
+- [x] Shared inventory acquisition core (`ReservationAcquisitionService`) reused by `BookingHoldService` (`HELD`) and `AssistedBookingService` (`CONFIRMED` across `WALK_IN`, `PHONE`, `WHATSAPP`, `OWNER_CREATED`, `EXTERNAL`), preserving PostgreSQL `excl_no_overlapping_reservations` (mapping `23P01` & `40P01` to HTTP `409`) and `WALK_IN` current-slot 15-min remaining grace.
+- [x] Staff RBAC & privacy (`TenantAccessService` ground assignments + explicit payment collection permission; rate-limited exact customer lookup; guest bookings excluded from unrelated customer `/bookings/me`; `GROUND_STAFF` summary financial redaction).
+- [x] Offline payment recording (`OfflinePaymentService`, `OfflinePaymentController`, `PaymentRecord`, `BookingPaymentStatus`: `UNPAID`/`PARTIALLY_PAID`/`PAID`, strict `inventory_reservations -> booking_details` `FOR UPDATE` lock order, persistent idempotency, paid-booking cancellation guard).
+- [x] Real-time & calendar integration (`BOOKING_CREATED` + `PAYMENT_RECORDED` `AFTER_COMMIT` events with zero PII; `CalendarQueryRepository` guest & payment projections; `AssistedBookingModal` via `CalendarToolbar` `+ Create Booking`).
+- [x] Staff POS Next.js UI (`/staff/dashboard`, `/staff/pos`, `/staff/bookings`, `/staff/bookings/[bookingId]`, `/staff/calendar`, `BookingReceipt` printable acknowledgement, `PosDailySummary`, `409` conflict input preservation & network retry idempotency).
+- [x] Automated backend JUnit 5 + PostgreSQL integration & concurrency suite: **21/21 tests passed** (`0` failures, `0` errors, `0` skipped — including 20-thread mixed-channel concurrency & 5-thread concurrent payment collection).
+- [x] Playwright Chromium multi-session E2E suite (`npm run test:e2e`): **3/3 tests passed** (`0` failed).
+- [x] Frontend `tsc --noEmit`, `next lint`, and `next build` succeeded across all 27 routes (`0` errors).
+- [x] Documentation created/updated (`docs/staff-pos.md`, `docs/offline-payment-recording.md`, plus `architecture.md`, `milestones.md`, `development-log.md`, `roadmap-alignment.md`, `feature-traceability-matrix.md`, `architecture-decisions.md`, `booking-engine.md`, `unified-calendar.md`, `realtime-calendar.md`).
+
+---
+
+## Milestone 9A: Payment Foundation & Razorpay Integration — DONE (2026-12-01)
+
+**Completed:** 2026-12-01 (WireMock, PostgreSQL concurrency, and simulated browser E2E verified; Live Razorpay sandbox **BLOCKED — CREDENTIALS REQUIRED**)
+
+### Acceptance Criteria
+- [x] Flyway migration `V9__payment_foundation.sql` applied on `grydfynd` & `grydfynd_test` (`payment_attempts`, `webhook_events`, `payment_compensations`, `tenant_billing_configs`, bounded `PAYMENT_PENDING` deadlines on `inventory_reservations`, non-blocking `payment_outcome` on `booking_details`, compatible `payment_records` extension preserving historical `STAFF_RECORDED` entries).
+- [x] Gateway abstraction (`PaymentGateway`, `PaymentGatewayRegistry`, `RazorpayPaymentGateway`, constant-time `HmacSignatureVerifier`) with `PAYMENT_GATEWAY_ENABLED=false` & `PAYMENT_SIMULATED_ENABLED=false` safe defaults and startup credential/profile guardrails.
+- [x] Isolated dev/test simulator (`SimulatedPaymentGateway`, `SimulatedGatewayController` `@Profile({"dev","test"})`) flagging simulated records cleanly as `SIMULATED_DEV`, forbidden under production profiles.
+- [x] Two-phase non-locking order creation (`PaymentOrderService`), checkout signature & authoritative API verification (`PaymentVerificationService`), persistent HMAC webhook inbox (`WebhookProcessingService`), and shared canonical-lock orchestration (`PaymentOrchestrationService`: `inventory_reservations -> booking_details -> payment_attempts`).
+- [x] Bounded `ReservationExpiryService` (10m hold + max 5m extension = 15m cap, gateway checks strictly outside DB locks) + `PaymentRecoveryScheduler` (startup & scheduled webhook/ambiguous-attempt recovery).
+- [x] Late/duplicate/overpayment protection: preserves `EXPIRED`/`CANCELLED` (no automatic inventory re-acquisition even when slot remains free) and persists durable `payment_compensations` for M9B refund processing.
+- [x] Checkout UI (`/checkout/[bookingId]`) supporting Razorpay Hosted Checkout, labeled dev simulated checkout, page-reload attempt recovery, background status polling, disabled-gateway UI, and late-payment compensation notice.
+- [x] Automated backend JUnit 5 + PostgreSQL + WireMock suite: **32/32 tests passed** (`0` failures, `0` errors, `0` skipped — 21 M8 regression + 11 M9A tests).
+- [x] Playwright Chromium E2E suite: **5/5 tests passed** across Pass A (simulated checkout 5-scenario flow, `realtime-calendar`, `staff-pos`) & Pass B (`disabled-gateway.spec.ts`).
+- [x] Frontend `tsc --noEmit`, `next lint`, and `next build` passed after final edit.
+- [x] Documentation created/updated (`payment-architecture.md`, `razorpay-integration.md`, `payment-state-machine.md`, `architecture-decisions.md`, `feature-traceability-matrix.md`, `roadmap-alignment.md`, `milestones.md`, `development-log.md`, `.env.example`).

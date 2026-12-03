@@ -58,6 +58,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Public marketplace discovery
                 .requestMatchers(HttpMethod.GET, "/api/v1/discovery/**").permitAll()
+                // WebSocket handshake endpoint (STOMP CONNECT enforces strict JWT auth)
+                .requestMatchers("/ws").permitAll()
                 // Public catalogs
                 .requestMatchers(HttpMethod.GET, "/api/v1/sports", "/api/v1/amenities").permitAll()
                 // Public availability engine (unauthenticated customers can browse slots)
@@ -65,6 +67,8 @@ public class SecurityConfig {
                 // Public health and actuator
                 .requestMatchers("/api/v1/health").permitAll()
                 .requestMatchers("/actuator/**").permitAll()
+                // Public Razorpay webhook receiver (signature verified inside service)
+                .requestMatchers(HttpMethod.POST, "/api/v1/webhooks/**").permitAll()
                 // Public authentication endpoints
                 .requestMatchers("/api/v1/auth/register",
                                  "/api/v1/auth/login",

@@ -4,5 +4,12 @@ public enum BookingSource {
     CUSTOMER_APP,
     STAFF_POS,
     PHONE,
-    WALK_IN
+    WALK_IN,
+    WHATSAPP,
+    OWNER_CREATED,
+    EXTERNAL;
+
+    public boolean isAssistedSource() {
+        return this != CUSTOMER_APP;
+    }
 }

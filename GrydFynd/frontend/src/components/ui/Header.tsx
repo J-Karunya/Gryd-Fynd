@@ -13,7 +13,10 @@ export default function Header() {
 
   const isOwner =
     user?.globalRoles?.includes('VENUE_OWNER') ||
-    user?.memberships?.some((m: TenantMembership) => m.role === 'VENUE_OWNER');
+    user?.globalRoles?.includes('VENUE_MANAGER') ||
+    user?.memberships?.some(
+      (m: TenantMembership) => m.role === 'VENUE_OWNER' || m.role === 'VENUE_MANAGER'
+    );
   const isStaff =
     user?.globalRoles?.includes('GROUND_STAFF') ||
     user?.memberships?.some((m: TenantMembership) => m.role === 'GROUND_STAFF');
@@ -45,7 +48,13 @@ export default function Header() {
             )}
             {isOwner && (
               <>
-                <Link href="/owner/dashboard" className="text-sm font-medium text-brand-600 hover:text-brand-700 transition-colors">
+                <Link href="/owner/calendar" className="text-sm font-medium text-brand-600 hover:text-brand-700 transition-colors">
+                  Calendar
+                </Link>
+                <Link href="/staff/pos" className="text-sm font-medium text-amber-600 hover:text-amber-700 transition-colors">
+                  POS Terminal
+                </Link>
+                <Link href="/owner/dashboard" className="text-sm font-medium text-gray-600 hover:text-brand-600 transition-colors">
                   Owner Dashboard
                 </Link>
                 <Link href="/owner/venues" className="text-sm font-medium text-gray-600 hover:text-brand-600 transition-colors">
@@ -54,9 +63,17 @@ export default function Header() {
               </>
             )}
             {isStaff && !isOwner && (
-              <Link href="/staff/dashboard" className="text-sm font-medium text-amber-600 hover:text-amber-700 transition-colors">
-                Staff POS
-              </Link>
+              <>
+                <Link href="/staff/pos" className="text-sm font-medium text-amber-600 hover:text-amber-700 transition-colors">
+                  Staff POS
+                </Link>
+                <Link href="/staff/bookings" className="text-sm font-medium text-gray-600 hover:text-brand-600 transition-colors">
+                  Bookings
+                </Link>
+                <Link href="/staff/calendar" className="text-sm font-medium text-gray-600 hover:text-brand-600 transition-colors">
+                  Calendar
+                </Link>
+              </>
             )}
             {isAdmin && (
               <Link href="/admin/dashboard" className="text-sm font-medium text-purple-600 hover:text-purple-700 transition-colors">

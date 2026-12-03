@@ -42,6 +42,12 @@ public class InventoryReservation {
     @Column(name = "expires_at")
     private Instant expiresAt;
 
+    @Column(name = "original_expires_at")
+    private Instant originalExpiresAt;
+
+    @Column(name = "payment_deadline_at")
+    private Instant paymentDeadlineAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by")
     private User createdBy;
@@ -82,6 +88,12 @@ public class InventoryReservation {
 
     public Instant getExpiresAt() { return expiresAt; }
     public void setExpiresAt(Instant expiresAt) { this.expiresAt = expiresAt; }
+
+    public Instant getOriginalExpiresAt() { return originalExpiresAt; }
+    public void setOriginalExpiresAt(Instant originalExpiresAt) { this.originalExpiresAt = originalExpiresAt; }
+
+    public Instant getPaymentDeadlineAt() { return paymentDeadlineAt; }
+    public void setPaymentDeadlineAt(Instant paymentDeadlineAt) { this.paymentDeadlineAt = paymentDeadlineAt; }
 
     public User getCreatedBy() { return createdBy; }
     public void setCreatedBy(User createdBy) { this.createdBy = createdBy; }

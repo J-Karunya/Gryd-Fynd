@@ -1,12 +1,16 @@
 package com.grydfynd.booking.service;
 
+import com.grydfynd.auth.repository.UserRepository;
 import com.grydfynd.booking.entity.BookingDetails;
 import com.grydfynd.booking.entity.ReservationAuditEvent;
 import com.grydfynd.booking.enums.ActorType;
 import com.grydfynd.booking.exception.InvalidBookingStateException;
 import com.grydfynd.booking.repository.BookingDetailsRepository;
 import com.grydfynd.booking.repository.ReservationAuditEventRepository;
+import com.grydfynd.calendar.realtime.CalendarChangeType;
+import com.grydfynd.calendar.realtime.CalendarChangedEvent;
 import com.grydfynd.common.exception.ResourceNotFoundException;
+import org.springframework.context.ApplicationEventPublisher;
 import com.grydfynd.inventory.entity.InventoryReservation;
 import com.grydfynd.inventory.enums.ReservationStatus;
 import com.grydfynd.inventory.enums.ReservationType;
@@ -14,14 +18,18 @@ import com.grydfynd.inventory.repository.InventoryReservationRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.UUID;
 
 /**
- * Handles booking confirmation. Development-only workflow guarded by a feature flag.
+ * Handles booking confirmation. Development/test-only workflow guarded by a feature flag
+ * and strictly blocked when production profile is active.
  */
 @Service
 public class BookingConfirmationService {
@@ -34,36 +42,47 @@ public class BookingConfirmationService {
     private final InventoryReservationRepository reservationRepository;
     private final BookingDetailsRepository bookingDetailsRepository;
     private final ReservationAuditEventRepository auditRepository;
+    private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
+    private final Environment environment;
 
     public BookingConfirmationService(
             InventoryReservationRepository reservationRepository,
             BookingDetailsRepository bookingDetailsRepository,
-            ReservationAuditEventRepository auditRepository) {
+            ReservationAuditEventRepository auditRepository,
+            UserRepository userRepository,
+            ApplicationEventPublisher eventPublisher,
+            Environment environment) {
         this.reservationRepository = reservationRepository;
         this.bookingDetailsRepository = bookingDetailsRepository;
         this.auditRepository = auditRepository;
+        this.userRepository = userRepository;
+        this.eventPublisher = eventPublisher;
+        this.environment = environment;
     }
 
     /**
-     * Confirms a held booking (dev-only). Validates state machine and row-level locks.
+     * Confirms a held booking (dev-only). Validates state machine and acquires pessimistic row lock.
      */
     @Transactional
     public BookingDetails confirmBooking(UUID bookingId, UUID actorUserId) {
-        if (!devConfirmationEnabled) {
-            throw new UnsupportedOperationException(
-                "Direct confirmation is disabled. Enable grydfynd.booking.dev-confirmation-enabled=true for development.");
+        boolean isProd = Arrays.stream(environment.getActiveProfiles())
+                .anyMatch(p -> p.equalsIgnoreCase("prod") || p.equalsIgnoreCase("production"));
+        if (isProd || !devConfirmationEnabled) {
+            throw new AccessDeniedException(
+                "Direct dev confirmation is disabled. Complete verified payment checkout instead.");
         }
 
-        // Load booking details with optimistic intent — we'll re-check state after acquiring lock
         BookingDetails booking = bookingDetailsRepository.findById(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found: " + bookingId));
 
-        // Ownership check
-        if (!booking.getCustomer().getId().equals(actorUserId)) {
+        // Ownership check (null-safe for guest bookings)
+        if (booking.getCustomer() == null || !booking.getCustomer().getId().equals(actorUserId)) {
             throw new SecurityException("Access denied: This booking does not belong to you.");
         }
 
-        InventoryReservation reservation = booking.getReservation();
+        InventoryReservation reservation = reservationRepository.findByIdForUpdate(booking.getReservation().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Reservation not found"));
 
         // Lazy expiry: if the hold has expired, mark it now
         if (reservation.getReservationStatus() == ReservationStatus.HELD
@@ -98,6 +117,16 @@ public class BookingConfirmationService {
         // Audit
         recordAudit(reservation, previousStatus, ReservationStatus.CONFIRMED, actorUserId, ActorType.USER, "Dev-mode confirmation", null);
 
+        eventPublisher.publishEvent(CalendarChangedEvent.forReservation(
+                CalendarChangeType.BOOKING_CONFIRMED,
+                reservation.getTenant().getId(),
+                reservation.getGround().getVenue().getId(),
+                reservation.getGround().getId(),
+                reservation.getId(),
+                reservation.getStartTime(),
+                reservation.getEndTime()
+        ));
+
         log.info("Booking confirmed [bookingId={}, reservationId={}, groundId={}]",
                 bookingId, reservation.getId(), reservation.getGround().getId());
 
@@ -112,6 +141,9 @@ public class BookingConfirmationService {
         event.setReservation(reservation);
         event.setPreviousStatus(prev != null ? prev.name() : null);
         event.setNewStatus(next.name());
+        if (actorUserId != null) {
+            event.setActorUser(userRepository.getReferenceById(actorUserId));
+        }
         event.setActorType(actorType);
         event.setReason(reason);
         event.setCorrelationId(correlationId);

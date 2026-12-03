@@ -18,6 +18,7 @@ export interface TenantMembership {
   businessName: string;
   role: RoleType;
   membershipStatus: MembershipStatus;
+  canCollectOfflinePayments?: boolean;
 }
 
 export interface UserSummary {

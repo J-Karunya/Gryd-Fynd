@@ -66,11 +66,11 @@ com.grydfynd/
 │   └── enums/                   ← VenueStatus, GroundStatus, GroundType, PricingRuleType
 │
 ├── inventory/                   ← Phase 4: Inventory & Availability Engine
-│   ├── controller/              ← AvailabilityController (/api/v1/grounds/{id}/availability)
-│   ├── service/                 ← AvailabilityService, SlotGenerationService, PricingCalculationService
-│   ├── repository/              ← InventoryReservationRepository (half-open range queries)
-│   ├── entity/                  ← InventoryReservation (authoritative inventory with GiST exclusion)
-│   ├── dto/                     ← GroundAvailabilityResponse, SlotDto
+│   ├── controller/              ← AvailabilityController, MaintenanceController
+│   ├── service/                 ← AvailabilityService, SlotGenerationService, PricingCalculationService, MaintenanceService
+│   ├── repository/              ← InventoryReservationRepository, MaintenanceDetailsRepository
+│   ├── entity/                  ← InventoryReservation, MaintenanceDetails
+│   ├── dto/                     ← GroundAvailabilityResponse, SlotDto, CreateMaintenanceBlockRequest, MaintenanceBlockResponse, etc.
 │   └── enums/                   ← ReservationType, ReservationStatus, SlotStatus
 │
 ├── booking/                     ← Phase 5: Booking Engine, Concurrency & Lifecycle
@@ -83,7 +83,7 @@ com.grydfynd/
 │   ├── exception/               ← SlotUnavailableException, InvalidBookingStateException, IdempotencyConflictException
 │   └── enums/                   ← BookingSource, ActorType
 │
-│ ── COMPLETED MILESTONES (M1–M6) ───────────────────────────
+│ ── COMPLETED & ACTIVE MODULES (M1–M8) ──────────────────────
 ├── discovery/                   ← Phase 6: Public Customer Marketplace & Discovery
 │   ├── controller/              ← DiscoveryController (/api/v1/discovery/**)
 │   ├── service/                 ← DiscoveryService (metadata + set-based availability-aware search)
@@ -91,10 +91,32 @@ com.grydfynd/
 │   ├── dto/                     ← VenueSearchRequest, VenueSummaryDto, VenueDetailDto, PublicGroundDto, DiscoveryPageResponse
 │   └── enums/                   ← SortMode (RELEVANCE, DISTANCE_ASC, PRICE_ASC, PRICE_DESC, NAME_ASC)
 │
-│ ── FUTURE MODULES (M7+) ───────────────────────────────────
-├── calendar/                    ← Phase 7 (M7A REST/Maintenance, M7B WebSocket)
-├── staff/                       ← Phase 8: Staff POS terminal
-├── payment/                     ← Phase 9: Razorpay, webhooks
+├── calendar/                    ← Milestone 7A & 7B: Unified Owner Calendar & Real-Time WebSocket Sync
+│   ├── controller/              ← CalendarController (/api/v1/tenants/{tenantId}/calendar/**)
+│   ├── service/                 ← CalendarQueryService, CalendarSummaryService
+│   ├── repository/              ← CalendarQueryRepository (single-query projection via NamedParameterJdbcTemplate)
+│   ├── realtime/                ← M7B/M8 Transactional AFTER_COMMIT events, CalendarNotificationPublisher, STOMP DTOs
+│   ├── dto/                     ← CalendarResponse, CalendarEventResponse, CalendarEventDetailResponse, CalendarSummaryResponse, etc.
+│   └── enums/                   ← CalendarEventSource
+│
+├── pos/                         ← Milestone 8: Staff POS & Multi-Channel Assisted Booking Terminal
+│   ├── controller/              ← PosController (/api/v1/tenants/{tenantId}/pos/**)
+│   ├── service/                 ← AssistedBookingService, PosQueryService
+│   └── dto/                     ← CreateAssistedBookingRequest, AssistedBookingResponse, BookingPriceQuoteResponse, PosDailySummaryResponse, etc.
+│
+├── payment/                     ← Milestone 8: Offline CASH & UPI_OFFLINE Payment Recording (M9 Razorpay-ready)
+│   ├── controller/              ← OfflinePaymentController (/api/v1/tenants/{tenantId}/pos/bookings/{bookingId}/payments)
+│   ├── service/                 ← OfflinePaymentService
+│   ├── repository/              ← PaymentRecordRepository
+│   ├── entity/                  ← PaymentRecord
+│   ├── dto/                     ← RecordOfflinePaymentRequest, PaymentRecordResponse
+│   └── enums/                   ← PaymentMethod, PaymentVerificationType, PaymentRecordStatus, BookingPaymentStatus
+│
+├── security/websocket/          ← M7B Native WebSocket STOMP auth, topic ACL, WebSocketSessionRegistry (4401/4403)
+├── config/WebSocketConfig.java  ← M7B /ws endpoint, explicit allowedOrigins, /topic broker, 10s heartbeats
+│
+│ ── FUTURE MODULES (M9+) ───────────────────────────────────
+├── payment (Razorpay gateway)   ← Phase 9: Payment orders, webhooks, GST invoices, refunds & settlements
 └── analytics/                   ← Phase 10: Reporting, ML bridge
 ```
 

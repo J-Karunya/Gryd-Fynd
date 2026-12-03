@@ -1,6 +1,8 @@
 package com.grydfynd.venue.service;
 
+import com.grydfynd.calendar.realtime.CalendarChangedEvent;
 import com.grydfynd.common.exception.DuplicateResourceException;
+import org.springframework.context.ApplicationEventPublisher;
 import com.grydfynd.common.exception.ResourceNotFoundException;
 import com.grydfynd.venue.dto.CreateGroundRequest;
 import com.grydfynd.venue.dto.GroundResponse;
@@ -31,17 +33,20 @@ public class GroundService {
     private final SportRepository sportRepository;
     private final PricingRuleRepository pricingRuleRepository;
     private final VenueService venueService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public GroundService(GroundRepository groundRepository,
                          VenueRepository venueRepository,
                          SportRepository sportRepository,
                          PricingRuleRepository pricingRuleRepository,
-                         VenueService venueService) {
+                         VenueService venueService,
+                         ApplicationEventPublisher eventPublisher) {
         this.groundRepository = groundRepository;
         this.venueRepository = venueRepository;
         this.sportRepository = sportRepository;
         this.pricingRuleRepository = pricingRuleRepository;
         this.venueService = venueService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -78,6 +83,8 @@ public class GroundService {
         );
 
         Ground saved = groundRepository.save(ground);
+        eventPublisher.publishEvent(CalendarChangedEvent.forVenueConfig(
+                venue.getTenant().getId(), venue.getId(), saved.getId()));
         return mapToGroundResponse(saved);
     }
 
@@ -136,6 +143,8 @@ public class GroundService {
 
         ground.setUpdatedAt(Instant.now());
         Ground saved = groundRepository.save(ground);
+        eventPublisher.publishEvent(CalendarChangedEvent.forVenueConfig(
+                saved.getTenant().getId(), saved.getVenue().getId(), saved.getId()));
         return mapToGroundResponse(saved);
     }
 
@@ -151,6 +160,8 @@ public class GroundService {
             ground.setGroundStatus(newStatus);
             ground.setUpdatedAt(Instant.now());
             Ground saved = groundRepository.save(ground);
+            eventPublisher.publishEvent(CalendarChangedEvent.forVenueConfig(
+                    saved.getTenant().getId(), saved.getVenue().getId(), saved.getId()));
             return mapToGroundResponse(saved);
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Invalid ground status: " + status);

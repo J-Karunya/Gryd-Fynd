@@ -63,6 +63,7 @@ public class JwtService {
     public Claims extractClaims(String token) {
         return Jwts.parser()
                 .verifyWith(key)
+                .requireIssuer(issuer)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();

@@ -142,7 +142,10 @@ public class AuthService {
                         m.getTenant().getId(),
                         m.getTenant().getBusinessName(),
                         m.getRole(),
-                        m.getMembershipStatus()
+                        m.getMembershipStatus(),
+                        m.getRole() == RoleType.VENUE_OWNER
+                                || m.getRole() == RoleType.VENUE_MANAGER
+                                || m.isCanCollectOfflinePayments()
                 ))
                 .collect(Collectors.toList());
 

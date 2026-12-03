@@ -29,6 +29,13 @@ public class PricingCalculationService {
      * @param slotStart  The slot's start time in the venue's timezone
      */
     public Optional<Integer> calculatePrice(List<PricingRule> rules, ZonedDateTime slotStart) {
+        return findMatchingRule(rules, slotStart).map(PricingRule::getPricePaise);
+    }
+
+    /**
+     * Returns the deterministic highest-priority active PricingRule matching the given slot start.
+     */
+    public Optional<PricingRule> findMatchingRule(List<PricingRule> rules, ZonedDateTime slotStart) {
         if (rules == null || rules.isEmpty()) {
             return Optional.empty();
         }
@@ -37,7 +44,7 @@ public class PricingCalculationService {
         java.time.LocalTime slotTime = slotStart.toLocalTime();
 
         return rules.stream()
-            .filter(rule -> rule.isActive())
+            .filter(PricingRule::isActive)
             // Rule must cover the slot's start time: startTime <= slotTime < endTime
             .filter(rule -> !slotTime.isBefore(rule.getStartTime()) && slotTime.isBefore(rule.getEndTime()))
             // Rule must match the day: specific day wins over wildcard, same priority = specific day preferred
@@ -46,7 +53,6 @@ public class PricingCalculationService {
             .sorted(Comparator
                 .comparingInt(PricingRule::getPriority).reversed()
                 .thenComparingInt((PricingRule r) -> r.getDayOfWeek() != null ? 0 : 1))
-            .findFirst()
-            .map(PricingRule::getPricePaise);
+            .findFirst();
     }
 }

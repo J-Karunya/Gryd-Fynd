@@ -4,6 +4,7 @@ import com.grydfynd.auth.enums.MembershipStatus;
 import com.grydfynd.auth.enums.RoleType;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public class TenantMemberResponse {
@@ -14,6 +15,8 @@ public class TenantMemberResponse {
     private String email;
     private RoleType role;
     private MembershipStatus membershipStatus;
+    private boolean canCollectOfflinePayments;
+    private List<UUID> assignedGroundIds;
     private Instant createdAt;
 
     public TenantMemberResponse() {}
@@ -27,6 +30,15 @@ public class TenantMemberResponse {
         this.role = role;
         this.membershipStatus = membershipStatus;
         this.createdAt = createdAt;
+    }
+
+    public TenantMemberResponse(UUID id, UUID userId, String fullName, String email,
+                                RoleType role, MembershipStatus membershipStatus,
+                                boolean canCollectOfflinePayments, List<UUID> assignedGroundIds,
+                                Instant createdAt) {
+        this(id, userId, fullName, email, role, membershipStatus, createdAt);
+        this.canCollectOfflinePayments = canCollectOfflinePayments;
+        this.assignedGroundIds = assignedGroundIds;
     }
 
     public UUID getId() { return id; }
@@ -46,6 +58,14 @@ public class TenantMemberResponse {
 
     public MembershipStatus getMembershipStatus() { return membershipStatus; }
     public void setMembershipStatus(MembershipStatus membershipStatus) { this.membershipStatus = membershipStatus; }
+
+    public boolean isCanCollectOfflinePayments() { return canCollectOfflinePayments; }
+    public void setCanCollectOfflinePayments(boolean canCollectOfflinePayments) {
+        this.canCollectOfflinePayments = canCollectOfflinePayments;
+    }
+
+    public List<UUID> getAssignedGroundIds() { return assignedGroundIds; }
+    public void setAssignedGroundIds(List<UUID> assignedGroundIds) { this.assignedGroundIds = assignedGroundIds; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

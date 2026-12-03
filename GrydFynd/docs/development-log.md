@@ -1,5 +1,97 @@
 # GrydFynd — Development Log
 
+## 2026-12-01 — Milestone 8: Staff POS, Guest Customers & Multi-Channel Booking Management
+
+### Status: ✅ Complete
+
+---
+
+### Key Accomplishments & Deliverables
+
+1. **Database Schema & Migration (`V8__assisted_bookings_and_guest_customers.sql`):**
+   - Relaxed `booking_details.customer_id` to `NULL` for unregistered guest bookings without shadow `users` accounts; added `customer_name`, `customer_phone`, `customer_email`, `created_by_user_id`, `operational_notes`, `external_platform_name`, and `external_booking_reference` with safe backfills and `uq_booking_external_ref_tenant`.
+   - Created `payment_records` (`CASH`, `UPI_OFFLINE`, `STAFF_RECORDED`, `RECORDED`/`VOIDED`, integer paise `> 0`) plus idempotency index `uq_payment_record_idempotency`.
+   - Added `tenant_memberships.can_collect_offline_payments` and `staff_ground_assignments`.
+
+2. **Shared Reservation Acquisition & Assisted Booking Domain (`com.grydfynd.booking`, `com.grydfynd.pos`):**
+   - Extracted `ReservationAcquisitionService` shared by `BookingHoldService` and `AssistedBookingService` across `WALK_IN`, `PHONE`, `WHATSAPP`, `OWNER_CREATED`, and manual `EXTERNAL`, enforcing PostgreSQL GiST exclusion (`23P01` & `40P01` → `409 Conflict`), server-authoritative pricing (`PriceChangedException` on quote drift), `15m` current-slot `WALK_IN` grace, and lazy stale-hold expiry.
+   - Added `PosController` & `PosQueryService` (`/api/v1/tenants/{tenantId}/pos/venues`, `/availability`, `/quote`, `/customers/lookup`, `/bookings`, `/bookings/{id}`, `/bookings/{id}/cancel`, `/summary`) with `TenantAccessService` ground assignments, explicit payment permissions, and `GROUND_STAFF` financial summary redaction.
+
+3. **Offline Payment Recording & Integrity (`com.grydfynd.payment`):**
+   - Implemented `OfflinePaymentService` & `OfflinePaymentController` supporting initial & subsequent `CASH`/`UPI_OFFLINE` collections, derived `UNPAID`/`PARTIALLY_PAID`/`PAID` states, strict `inventory_reservations -> booking_details` `FOR UPDATE` locking, persistent idempotency, and safe rejection of paid-booking cancellation (`collectedPaise > 0`) pending M9 refunds.
+
+4. **Calendar, Real-Time WebSocket & Staff POS Frontend (`Next.js 14 App Router`):**
+   - Updated `CalendarQueryRepository`, `CalendarQueryService`, `calendarRealtime.ts` (`BOOKING_CREATED`, `PAYMENT_RECORDED`), `CalendarToolbar` (`+ Create Booking`), `AssistedBookingModal`, and `ReservationDetailsDrawer`.
+   - Built `/staff/pos` (`PosWorkspace`), `/staff/bookings` (`PosBookingHistory`), `/staff/bookings/[bookingId]` (payment collection & printable non-tax `BookingReceipt`), `/staff/calendar`, and upgraded `/staff/dashboard`.
+
+5. **Verification & Quality Gate:**
+   - Backend `mvn clean package`: **21/21 JUnit 5 PostgreSQL integration & concurrency tests passed** (`0` failures, `0` errors, `0` skipped).
+   - Playwright Chromium E2E (`npm run test:e2e`): **3/3 tests passed** (`0` failed).
+   - Frontend `tsc --noEmit`, `next lint`, and `next build`: **0 errors** across all 27 routes.
+
+---
+
+## 2026-12-01 — Milestone 7B: Real-Time WebSocket Calendar Synchronization
+
+### Status: ✅ Complete
+
+---
+
+### Key Accomplishments & Deliverables
+
+1. **WebSocket & STOMP Infrastructure (`WebSocketConfig`, `SecurityConfig`, `JwtService`):**
+   - Added `spring-boot-starter-websocket` to `pom.xml` and native `/ws` WebSocket endpoint (no SockJS) restricted via explicit `grydfynd.cors.allowed-origins` (`CORS_ALLOWED_ORIGINS`).
+   - Enforced `.requireIssuer(issuer)` inside `JwtService.extractClaims`, bounded STOMP frame sizes (`64 KB` incoming, `512 KB` send buffer, `15s` send timeout), `10s / 10s` heartbeats, and outbound destination session filtering.
+
+2. **STOMP Security, Deny-by-Default Topic ACL & Session Eviction (`com.grydfynd.security.websocket`):**
+   - `StompAuthenticationInterceptor`: Validates `Authorization: Bearer <accessToken>` on STOMP `CONNECT` (`AccountStatus.ACTIVE`, `deletedAt == null`), binds `StompPrincipal`, and registers sessions in `WebSocketSessionRegistry`.
+   - `StompAuthorizationInterceptor`: Enforces strict UUID regex `^/topic/tenants/{uuid}/venues/{uuid}/calendar$`, reuses `TenantAccessService.requireCalendarReadAccess` + venue ownership + `TenantStatus.ACTIVE`, and unconditionally rejects client `SEND` frames.
+   - `WebSocketSessionRegistry`: Limits `1000` global / `10` per-user sessions, closes immediately (`4403`) on `TenantMembershipRevokedEvent`, and sweeps expired JWTs (`4401`) or revoked/suspended accounts (`4403`) every `5s`.
+
+3. **Transactional `AFTER_COMMIT` Domain Event Pipeline (`com.grydfynd.calendar.realtime`):**
+   - Created `CalendarChangedEvent`, `CalendarChangeNotification` (`schemaVersion: 1`, `eventId`, half-open `affectedFrom`/`affectedTo` and `previousFrom`/`previousTo`, zero PII), `CalendarNotificationPublisher`, `CalendarEventListener` (`@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)`), and `TenantMembershipRevokedEvent`.
+   - Integrated across `BookingHoldService`, `BookingConfirmationService`, `BookingCancellationService`, `ReservationExpiryService`, `MaintenanceService`, `OperatingHoursService`, `GroundService`, `VenueService`, and `TenantService`.
+
+4. **Frontend STOMP Client, Reconciliation & Connection UI (`frontend/src`):**
+   - Created `types/realtime.ts`, `lib/realtime/reconnectPolicy.ts`, `lib/realtime/calendarRealtime.ts`, `lib/realtime/stompClient.ts`, `hooks/useCalendarRealtime.ts`, and `components/calendar/CalendarConnectionStatus.tsx`.
+   - Added single-flight `refreshSession()` in `AuthProvider.tsx` and coalesced refresh (`350ms` debounce / `1500ms` max wait, `pendingDirtyRef`, `60s` live / `30s` fallback polling) in `useOwnerCalendar.ts` + live indicators across `CalendarToolbar`, `ReservationDetailsDrawer`, `MaintenanceEditModal`, and `OwnerCalendar`.
+
+5. **Verification & Quality Gate:**
+   - JUnit 5 + real PostgreSQL (`grydfynd_test`) suite: **17/17 tests passed** (`0` failures, `0` errors, `0` skipped), including `WebSocketSecurityAndStompIntegrationTest` and `RealtimeTransactionalEventIntegrationTest`.
+   - Playwright Chromium multi-session E2E (`npm run test:e2e`): **2/2 tests passed** (`0` failed), covering live Owner/Manager sync on customer holds/confirmations, live maintenance create/edit/release, owner cancellation, week/month views, offline reconnect recovery, and membership revocation blocking both WS and REST.
+   - Frontend `tsc --noEmit`, `next lint`, and `next build`: **0 errors** across all 23 routes.
+
+---
+
+## 2026-12-01 — Milestone 7A: Unified Owner Calendar & Maintenance Management
+
+### Status: ✅ Complete
+
+---
+
+### Key Accomplishments & Deliverables
+
+1. **Database Schema & Migration (`V7__calendar_and_maintenance.sql`):**
+   - Added `maintenance_details` table 1:1 with `inventory_reservations` (`reason`, `notes`, `created_by`, `updated_by`, `released_at`, `released_by`, `release_reason`).
+   - Added `idx_maintenance_details_tenant` and `idx_inv_res_tenant_time` for bounded tenant calendar queries.
+   - Preserved `inventory_reservations` and `excl_no_overlapping_reservations` as the sole inventory & concurrency authority; `booking_details.customer_id` kept `NOT NULL` until Milestone 8.
+
+2. **Backend Calendar & Maintenance Modules:**
+   - Added `TenantAccessService` enforcing active membership, `VENUE_OWNER`/`VENUE_MANAGER`/`GROUND_STAFF` read access, customer contact redaction for `GROUND_STAFF`, operational mutation restriction, and revoked/cross-tenant `403 Forbidden` isolation.
+   - Added `InventoryReservationRepository.findByIdForUpdate` (`PESSIMISTIC_WRITE`) for `BookingConfirmationService`, `BookingCancellationService`, and `MaintenanceService` updates/releases.
+   - Added `MaintenanceService` + `MaintenanceController` (`/api/v1/grounds/{groundId}/maintenance-blocks`, `/api/v1/maintenance-blocks/{reservationId}`): creation, listing (including released history), editing, and release (`MAINTENANCE → CANCELLED`), rejecting historical intervals and `INACTIVE` grounds, allowing off-hours maintenance without pricing rules, and rolling back cleanly on SQLSTATE `23P01` (`409 Conflict`).
+   - Extended `BookingCancellationService.cancelReservationByTenantActor` to share the exact customer cancellation lifecycle without creating a second cancellation path or fake refund state.
+   - Implemented `com.grydfynd.calendar` (`CalendarController`, `CalendarQueryService`, `CalendarSummaryService`, `CalendarQueryRepository`) with single-query bounded range projection (`<= 31` days, `<= 50` grounds), venue timezone offset formatting, ground/sport/status/source filtering, and operating-hours-intersected utilization summaries.
+
+3. **Frontend Unified Owner Calendar (`Next.js 14 App Router`):**
+   - Created `/owner/calendar` (`OwnerCalendar`, `CalendarToolbar`, `CalendarFilters`, `CalendarSummary`, `CalendarLegend`, `CalendarDayView` multi-ground resource grid, `CalendarWeekView`, `CalendarMonthView`, `ReservationDetailsDrawer`, `MaintenanceBlockModal`, `MaintenanceEditModal`, `OwnerCancellationDialog`) + `useOwnerCalendar` (30s visibility-aware REST polling & stale-request cancellation) + `useCalendarFilters` + venue-timezone `Intl` utilities.
+
+4. **Automated Tests & Quality Gate:**
+   - Added `CalendarQueryAndSummaryIntegrationTest` and `MaintenanceAndCancellationIntegrationTest` covering range boundaries, overnight events, timezone conversion, authorization, maintenance CRUD & GiST overlap rejection, multi-threaded PostgreSQL concurrency, owner cancellation, and calendar summaries.
+   - All 14/14 JUnit 5 PostgreSQL integration tests passed (`mvn test`: 0 failures, 0 errors, 0 skipped).
+
+---
+
 ## 2026-11-30 — Milestone 6: Customer Marketplace, Discovery Engine & Quality Gate
 
 ### Status: ✅ Complete
@@ -189,3 +281,15 @@
      - 0 TypeScript errors, 0 ESLint errors.
      - All 13 routes compiled and statically/dynamically generated.
      - All routes verified live with 200 OK.
+
+
+---
+
+## Milestone 9A: Payment Foundation & Razorpay Integration (2026-12-01)
+
+### Status: ✅ Complete (Simulated / WireMock Verified; Live Razorpay Sandbox BLOCKED — Credentials Required)
+
+- Added `V9__payment_foundation.sql` extending `payment_records` (`STAFF_RECORDED` preserved, `GATEWAY_VERIFIED` and `SIMULATED_DEV` added), `inventory_reservations` bounded deadlines (`original_expires_at`, `payment_deadline_at`), `booking_details.payment_outcome`, `payment_attempts`, `webhook_events`, `payment_compensations`, and `tenant_billing_configs`.
+- Implemented `PaymentGateway`, `RazorpayPaymentGateway` (Spring `RestClient` + HMAC-SHA256 verification), `PaymentGatewayRegistry`, `SimulatedPaymentGateway` (`@Profile({"dev","test"})`), `PaymentOrderService`, `PaymentVerificationService`, `WebhookProcessingService`, `PaymentOrchestrationService`, `PaymentRecoveryScheduler`, and bounded `PAYMENT_PENDING` handling in `ReservationExpiryService`.
+- Replaced direct dev confirmation UI on `/checkout/[bookingId]` with Razorpay Hosted Checkout + dev simulated checkout (explicitly gated and flagged `SIMULATED_DEV`), page-reload attempt recovery, background polling, disabled gateway messaging, and late-payment compensation notice; fixed `<ProtectedRoute>` mount-order hydration race in `/checkout/[bookingId]` and `/bookings/[bookingId]`.
+- Verified **32/32** backend JUnit + PostgreSQL + WireMock tests (`mvn clean package`), **5/5** Playwright E2E specs (Pass A simulated/regression + Pass B disabled gateway), and clean frontend build across 27 routes.

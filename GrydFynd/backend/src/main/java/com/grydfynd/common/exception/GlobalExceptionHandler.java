@@ -2,7 +2,13 @@ package com.grydfynd.common.exception;
 
 import com.grydfynd.booking.exception.IdempotencyConflictException;
 import com.grydfynd.booking.exception.InvalidBookingStateException;
+import com.grydfynd.booking.exception.PriceChangedException;
 import com.grydfynd.booking.exception.SlotUnavailableException;
+import com.grydfynd.payment.exception.GatewayRejectedException;
+import com.grydfynd.payment.exception.GatewayTimeoutException;
+import com.grydfynd.payment.exception.GatewayUnavailableException;
+import com.grydfynd.payment.exception.PaymentVerificationException;
+import com.grydfynd.payment.exception.WebhookSignatureException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -11,7 +17,9 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.validation.FieldError;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -33,10 +41,52 @@ public class GlobalExceptionHandler {
                 .body(errorBody(HttpStatus.CONFLICT, ex.getMessage()));
     }
 
+    @ExceptionHandler(PaymentVerificationException.class)
+    public ResponseEntity<Map<String, Object>> handlePaymentVerification(PaymentVerificationException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(errorBody(HttpStatus.BAD_REQUEST, ex.getMessage()));
+    }
+
+    @ExceptionHandler(WebhookSignatureException.class)
+    public ResponseEntity<Map<String, Object>> handleWebhookSignature(WebhookSignatureException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(errorBody(HttpStatus.UNAUTHORIZED, ex.getMessage()));
+    }
+
+    @ExceptionHandler(GatewayUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> handleGatewayUnavailable(GatewayUnavailableException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(errorBody(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage()));
+    }
+
+    @ExceptionHandler(GatewayTimeoutException.class)
+    public ResponseEntity<Map<String, Object>> handleGatewayTimeout(GatewayTimeoutException ex) {
+        return ResponseEntity.status(HttpStatus.GATEWAY_TIMEOUT)
+                .body(errorBody(HttpStatus.GATEWAY_TIMEOUT, ex.getMessage()));
+    }
+
+    @ExceptionHandler(GatewayRejectedException.class)
+    public ResponseEntity<Map<String, Object>> handleGatewayRejected(GatewayRejectedException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(errorBody(HttpStatus.BAD_GATEWAY, ex.getMessage()));
+    }
+
     @ExceptionHandler(InvalidBookingStateException.class)
     public ResponseEntity<Map<String, Object>> handleInvalidBookingState(InvalidBookingStateException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(errorBody(HttpStatus.CONFLICT, ex.getMessage()));
+    }
+
+    @ExceptionHandler(PriceChangedException.class)
+    public ResponseEntity<Map<String, Object>> handlePriceChanged(PriceChangedException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(errorBody(HttpStatus.CONFLICT, ex.getMessage()));
+    }
+
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ResponseEntity<Map<String, Object>> handleRateLimit(RateLimitExceededException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(errorBody(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage()));
     }
 
     @ExceptionHandler(IdempotencyConflictException.class)
@@ -84,11 +134,19 @@ public class GlobalExceptionHandler {
                 .body(errorBody(HttpStatus.BAD_REQUEST, message.isEmpty() ? "Validation failed" : message));
     }
 
-    @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class, MethodArgumentTypeMismatchException.class})
+    @ExceptionHandler({
+            IllegalArgumentException.class,
+            IllegalStateException.class,
+            MethodArgumentTypeMismatchException.class,
+            MissingServletRequestParameterException.class,
+            HttpMessageNotReadableException.class
+    })
     public ResponseEntity<Map<String, Object>> handleIllegalArg(Exception ex) {
         String message = ex instanceof MethodArgumentTypeMismatchException mismatch
                 ? "Invalid parameter '" + mismatch.getName() + "': " + mismatch.getValue()
-                : ex.getMessage();
+                : ex instanceof MissingServletRequestParameterException missing
+                    ? "Missing required parameter '" + missing.getParameterName() + "'"
+                    : ex.getMessage();
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(errorBody(HttpStatus.BAD_REQUEST, message));
     }

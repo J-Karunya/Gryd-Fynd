@@ -13,11 +13,19 @@ export type BookingSource =
   | 'PHONE'
   | 'WALK_IN';
 
+export type BookingPaymentOutcome =
+  | 'NONE'
+  | 'PAYMENT_PENDING'
+  | 'CAPTURED'
+  | 'CONFLICT_REFUND_REQUIRED';
+
 export interface BookingResponse {
   bookingId: string;
   bookingReference: string;
   reservationId: string;
   bookingStatus: BookingStatus;
+  paymentOutcome?: BookingPaymentOutcome;
+  paymentDeadlineAt?: string | null;
   groundId: string;
   groundName: string;
   venueId: string;

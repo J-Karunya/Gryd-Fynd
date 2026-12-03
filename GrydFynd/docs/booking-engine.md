@@ -2,10 +2,12 @@
 
 ## Core Principle: Calendar is King
 
-All booking channels write to and read from the single authoritative PostgreSQL table:
+All booking channels (customer self-service `CUSTOMER_APP` holds and staff-assisted `WALK_IN`, `PHONE`, `WHATSAPP`, `OWNER_CREATED`, `EXTERNAL` reservations) acquire inventory via the shared `ReservationAcquisitionService` backed by the single authoritative PostgreSQL table:
 `inventory_reservations`.
 
-There is no separate "holds" table and no application-level in-memory lock. Concurrency correctness is enforced at the database layer via PostgreSQL's `EXCLUDE USING gist` constraint (`excl_no_overlapping_reservations`).
+There is no separate "holds" or "walk-in" table and no application-level in-memory lock. Concurrency correctness is enforced at the database layer via PostgreSQL's `EXCLUDE USING gist` constraint (`excl_no_overlapping_reservations`). Consistent lock ordering (`inventory_reservations` before `booking_details`) across confirmation, cancellation, and offline payment recording prevents race conditions and deadlocks.
+
+See also [staff-pos.md](staff-pos.md) and [offline-payment-recording.md](offline-payment-recording.md).
 
 ---
 

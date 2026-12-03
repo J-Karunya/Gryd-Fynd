@@ -1,5 +1,6 @@
 package com.grydfynd.venue.service;
 
+import com.grydfynd.calendar.realtime.CalendarChangedEvent;
 import com.grydfynd.common.exception.ResourceNotFoundException;
 import com.grydfynd.venue.dto.OperatingHoursBatchRequest;
 import com.grydfynd.venue.dto.OperatingHoursItemDto;
@@ -8,6 +9,7 @@ import com.grydfynd.venue.entity.OperatingHours;
 import com.grydfynd.venue.entity.Venue;
 import com.grydfynd.venue.repository.OperatingHoursRepository;
 import com.grydfynd.venue.repository.VenueRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,13 +24,16 @@ public class OperatingHoursService {
     private final OperatingHoursRepository operatingHoursRepository;
     private final VenueRepository venueRepository;
     private final VenueService venueService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public OperatingHoursService(OperatingHoursRepository operatingHoursRepository,
                                  VenueRepository venueRepository,
-                                 VenueService venueService) {
+                                 VenueService venueService,
+                                 ApplicationEventPublisher eventPublisher) {
         this.operatingHoursRepository = operatingHoursRepository;
         this.venueRepository = venueRepository;
         this.venueService = venueService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -88,6 +93,8 @@ public class OperatingHoursService {
         }
 
         List<OperatingHours> saved = operatingHoursRepository.saveAll(entities);
+        eventPublisher.publishEvent(CalendarChangedEvent.forVenueConfig(
+                venue.getTenant().getId(), venue.getId(), null));
         return saved.stream().map(this::mapToResponse).collect(Collectors.toList());
     }
 

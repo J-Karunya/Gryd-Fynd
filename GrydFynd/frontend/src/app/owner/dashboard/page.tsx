@@ -114,8 +114,14 @@ function OwnerDashboardContent() {
               </select>
             )}
             <Link
-              href="/owner/venues"
+              href="/owner/calendar"
               className="btn-primary text-xs px-3.5 py-2 rounded-lg font-medium shadow-sm"
+            >
+              📅 Unified Calendar
+            </Link>
+            <Link
+              href="/owner/venues"
+              className="btn-secondary text-xs px-3.5 py-2 rounded-lg font-medium shadow-sm"
             >
               🏟️ Manage Venues & Courts
             </Link>

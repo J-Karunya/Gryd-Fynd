@@ -65,27 +65,27 @@
 |---|---|---|---|---|---|---|---|
 | Unified inventory (single source of truth) | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M4, M5 | `V4` (`inventory_reservations` + `excl_no_overlapping_reservations`), `BookingHoldService` | Single table instead of 3 tables (`ARCHITECTURE MODIFIED`) | Done (M4/M5) |
 | Online booking (player self-service) | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M5 | `BookingController`, `SlotCard.tsx`, `/checkout/[bookingId]` | Uses dev-only confirmation flag in M5; Razorpay in M9 | Done (M5) |
-| Walk-in booking (staff ≤3 taps) | P0 | MVP | `NOT IMPLEMENTED` | — | `BookingSource.WALK_IN` enum exists | Staff POS terminal & API pending | M8 |
-| Phone booking entry (staff) | P0 | MVP | `NOT IMPLEMENTED` | — | `BookingSource.PHONE` enum exists | Staff POS terminal & API pending | M8 |
-| Owner-created booking | P0 | MVP | `NOT IMPLEMENTED` | — | — | Pending M7/M8 | M7 / M8 |
-| WhatsApp booking (staff-assisted entry) | P0 | MVP | `NOT IMPLEMENTED` | — | — | `WHATSAPP` not yet in `BookingSource` | M8 |
-| External marketplace booking (manual entry) | P1 | MVP | `NOT IMPLEMENTED` | — | — | `EXTERNAL_MANUAL` not yet in `BookingSource` | M8 |
+| Walk-in booking (staff ≤3 taps) | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M8 | `PosController`, `AssistedBookingService`, `ReservationAcquisitionService`, `PosWorkspace.tsx`, `/staff/pos` | Direct `CONFIRMED` in `inventory_reservations` + 15-min remaining walk-in current-slot grace | Done (M8) |
+| Phone booking entry (staff) | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M8 | `BookingSource.PHONE`, `PosController`, `PosWorkspace.tsx` | Supports registered or guest snapshot + pay-later/offline pay | Done (M8) |
+| Owner-created booking | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M8 | `BookingSource.OWNER_CREATED`, `AssistedBookingModal.tsx`, `CalendarToolbar.tsx` | Restricted to `VENUE_OWNER`/`VENUE_MANAGER`/`PLATFORM_ADMIN` | Done (M8) |
+| WhatsApp booking (staff-assisted entry) | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M8 | `BookingSource.WHATSAPP`, `PosController`, `PosWorkspace.tsx` | Manual staff entry (WhatsApp Business API remains M11+) | Done (M8) |
+| External marketplace booking (manual entry) | P1 | MVP | `IMPLEMENTED AND VERIFIED` | M8 | `BookingSource.EXTERNAL`, `V8` (`uq_booking_external_ref_tenant`), `AssistedBookingService` | Manual entry with per-tenant/platform unique ref check | Done (M8) |
 | External marketplace booking (API adapter) | P2 | Phase 2 | `INTENTIONALLY DEFERRED` | — | — | Playo/Hudle APIs deferred | M15 |
-| Maintenance block / ground closure | P0 | MVP | `PARTIALLY IMPLEMENTED` | M4 | `ReservationStatus.MAINTENANCE` in `V4` GiST constraint & enum | DB constraint enforces it, but no service/controller/UI to create or remove blocks | M7 |
+| Maintenance block / ground closure | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M4, M7A | `V7` (`maintenance_details`), `MaintenanceService`, `MaintenanceController`, `MaintenanceBlockModal`, `MaintenanceEditModal` | GiST exclusion + pessimistic locking; zero separate interval table | Done (M7A) |
 | Recurring booking (academy/team weekly) | P1 | Phase 2 | `INTENTIONALLY DEFERRED` | — | — | Deferred to Phase 2 / M17 | M17 |
-| Daily / weekly / monthly calendar views | P0 | MVP | `NOT IMPLEMENTED` | — | — | Only customer/owner single-ground availability grid exists (`M4`) | M7 |
-| Multi-ground simultaneous view | P0 | MVP | `NOT IMPLEMENTED` | — | — | — | M7 |
-| Color-coded status (HELD/CONFIRMED/CANCELLED/MAINTENANCE) | P0 | MVP | `PARTIALLY IMPLEMENTED` | M4 | `SlotCard.tsx`, `AvailabilityLegend.tsx` | Shows `AVAILABLE`/`UNAVAILABLE`/`CLOSED`/`UNPRICED`/`PAST`; owner calendar breakdown pending | M7 |
-| Payment status on calendar | P0 | MVP | `NOT IMPLEMENTED` | — | — | Depends on M7 + M9 | M7 / M9 |
-| Booking source tag (ONLINE/WALK-IN/PLAYO) | P0 | MVP | `PARTIALLY IMPLEMENTED` | M5 | `BookingDetails.bookingSource` (`V5`) | Stored on `booking_details`; not yet displayed on owner calendar | M7 |
-| Real-time WebSocket calendar updates | P0 | MVP | `NOT IMPLEMENTED` | — | — | No WebSocket dependency or handler | M7 |
-| Conflict detection | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M4, M5 | `V4` GiST exclusion + `InventoryReservationRepository.findBlockingReservations` | Live 5-way concurrency verified (1 × 201, 4 × 409) | Done (M4/M5) |
+| Daily / weekly / monthly calendar views | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M7A | `CalendarController`, `CalendarDayView`, `CalendarWeekView`, `CalendarMonthView`, `/owner/calendar` | Custom Tailwind + venue-timezone `Intl` grid (REST + 30s polling); M7B adds WebSocket | Done (M7A) |
+| Multi-ground simultaneous view | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M7A | `CalendarDayView.tsx`, `CalendarQueryService` | Side-by-side ground columns with horizontal scroll in Day view | Done (M7A) |
+| Color-coded status (HELD/CONFIRMED/CANCELLED/MAINTENANCE) | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M4, M7A | `CalendarEvent.tsx`, `CalendarLegend.tsx`, `SlotCard.tsx` | Accessible colors + icons + status labels across all 6 `ReservationStatus` states | Done (M7A) |
+| Payment status on calendar | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M8 | `CalendarQueryRepository`, `CalendarQueryService`, `ReservationDetailsDrawer.tsx` | Derived `UNPAID`/`PARTIALLY_PAID`/`PAID` exposed to owners/managers (`GROUND_STAFF` redacted) | Done (M8) |
+| Booking source tag (ONLINE/WALK-IN/PLAYO) | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M5, M7A, M8 | `BookingDetails.bookingSource`, `CalendarEvent.tsx`, `CalendarFilters.tsx` | Displays `ONLINE`/`WALK-IN`/`PHONE`/`WHATSAPP`/`OWNER`/`EXTERNAL`/`POS`/`MAINT` | Done (M8) |
+| Real-time WebSocket calendar updates | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M7B | `WebSocketConfig`, `StompAuthenticationInterceptor`, `StompAuthorizationInterceptor`, `WebSocketSessionRegistry`, `CalendarEventListener` (`AFTER_COMMIT`), `useCalendarRealtime`, `CalendarConnectionStatus` | Native `/ws` STOMP + JWT `CONNECT` + topic ACL + `60s`/`30s` reconciliation; verified via JUnit 5 WebSocket + Playwright Chrome multi-session E2E | Done (M7B) |
+| Conflict detection | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M4, M5, M7A | `V4` GiST exclusion + `BookingHoldService` + `MaintenanceService` | Verified across concurrent holds, maintenance blocks, edits, and releases | Done (M7A) |
 | 10-minute hold with countdown timer | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M5 | `BookingHoldService` (`holdDurationMinutes=10`), `HoldCountdown.tsx` | Clock-skew compensated countdown | Done (M5) |
 | Hold expiry & slot release | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M5 | `ReservationExpiryScheduler` (15s), `ReservationExpiryService`, lazy expiry | Payment-aware check deferred until M9 | Done (M5); extend in M9 |
 | Waitlist management | P1 | Phase 2 | `INTENTIONALLY DEFERRED` | — | — | Post-MVP | M14 |
-| Rescheduling workflow | P1 | MVP | `NOT IMPLEMENTED` | — | — | No reschedule endpoint or UI | M7 |
-| Cancellation workflow | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M5 | `BookingCancellationService`, `CancellationDialog.tsx` | Releases slot immediately; refund policy calculation deferred to M9 | Done (M5); extend in M9 |
-| Booking history & audit | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M5 | `BookingService.getMyBookings`, `ReservationAuditEvent`, `/bookings` | Immutable audit rows on state transitions | Done (M5) |
+| Rescheduling workflow | P1 | MVP | `INTENTIONALLY DEFERRED` | — | — | Explicitly deferred from M7A (no drag-and-drop rescheduling yet) | Future Milestone |
+| Cancellation workflow | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M5, M7A | `BookingCancellationService`, `CalendarController.cancelReservation`, `OwnerCancellationDialog.tsx` | Customer + Owner/Manager cancellation sharing 1 lifecycle; refund calculation deferred to M9 | Done (M7A); extend in M9 |
+| Booking history & audit | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M5, M7A | `BookingService.getMyBookings`, `ReservationAuditEvent`, `MaintenanceDetails` | Immutable audit rows with `actor_user_id` populated on confirm/cancel/maintenance | Done (M7A) |
 | Integration adapter framework (pluggable) | P0 | MVP | `NOT IMPLEMENTED` | — | — | No `BookingChannelAdapter` interface yet | M8 / M15 |
 | Staff activity tracking on calendar | P1 | MVP | `PARTIALLY IMPLEMENTED` | M5 | `reservation_audit_events.actor_user_id` (`V5`) | Captured in DB; not surfaced in owner calendar UI | M7 / M8 |
 
@@ -95,17 +95,17 @@
 
 | Feature | Priority | PLAN.md Phase | Status | Dev Milestone | Evidence & Files | Deviation / Notes | Proposed Milestone |
 |---|---|---|---|---|---|---|---|
-| Razorpay payment order creation | P0 | MVP | `NOT IMPLEMENTED` | — | — | Dev-only confirmation used in M5 | M9 |
-| UPI (Collect, Intent, QR) | P0 | MVP | `NOT IMPLEMENTED` | — | — | — | M9 |
-| Card (debit/credit) & Net banking | P0/P1 | MVP | `NOT IMPLEMENTED` | — | — | — | M9 |
-| Advance (token) & Full payment | P0 | MVP | `NOT IMPLEMENTED` | — | — | — | M9 |
-| Outstanding balance tracking + collection | P0 | MVP | `NOT IMPLEMENTED` | — | — | — | M8 / M9 |
-| Razorpay webhook (idempotent) + HMAC-SHA256 | P0 | MVP | `NOT IMPLEMENTED` | — | — | — | M9 |
-| Cash & manual offline UPI recording by staff | P0 | MVP | `NOT IMPLEMENTED` | — | — | — | M8 |
-| Refund calculation & Razorpay refund API | P0 | MVP | `NOT IMPLEMENTED` | — | — | — | M9 |
-| Platform commission, settlement & 18% GST calculation | P0 | MVP | `NOT IMPLEMENTED` | — | — | — | M9 |
-| Payment reconciliation & orphaned payment recovery | P0 | MVP | `NOT IMPLEMENTED` | — | — | — | M9 |
-| Duplicate payment prevention (idempotency) | P0 | MVP | `PARTIALLY IMPLEMENTED` | M5 | `idempotency_records` (`V5`) for hold creation | Payment-level idempotency (`webhook_events`) pending | M9 |
+| Razorpay payment order creation | P0 | MVP | `IMPLEMENTED (WIREMOCK VERIFIED; SANDBOX BLOCKED)` | M9A | `PaymentOrderService`, `RazorpayPaymentGateway`, `V9` (`payment_attempts`) | Two-phase non-locking order creation; WireMock verified; live Razorpay sandbox blocked pending credentials | Complete (M9A); sandbox verification pending keys |
+| UPI (Collect, Intent, QR) | P0 | MVP | `PARTIALLY IMPLEMENTED` | M9A | `RazorpayPaymentGateway` + Checkout flow `/checkout/[bookingId]` | Checkout SDK flow implemented; live UPI sandbox blocked pending keys | M9A / Sandbox |
+| Card (debit/credit) & Net banking | P0/P1 | MVP | `PARTIALLY IMPLEMENTED` | M9A | `RazorpayPaymentGateway` + Checkout flow `/checkout/[bookingId]` | Supported via Razorpay Hosted Checkout integration; live sandbox blocked pending keys | M9A / Sandbox |
+| Advance (token) & Full payment | P0 | MVP | `PARTIALLY IMPLEMENTED` | M9A | `PaymentOrderService`, `tenant_billing_configs` (`V9`) | M9A implements authoritative full-payment checkout; `advance_payment_*` schema reserved for M9B/M9C | Full done (M9A); advance later |
+| Outstanding balance tracking + collection | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M8 | `OfflinePaymentService`, `OfflinePaymentController`, `BookingPaymentStatus`, `/staff/bookings/[bookingId]` | Serialized `FOR UPDATE` locking + idempotency across partial & full collections | Done (M8); gateway M9 |
+| Razorpay webhook (idempotent) + HMAC-SHA256 | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M9A | `WebhookController`, `WebhookProcessingService`, `HmacSignatureVerifier`, `V9` (`webhook_events`) | Exact raw-body HMAC verification, PII minimization, inbox dedup, out-of-order protection & retry recovery | Done (M9A); live webhook needs keys |
+| Cash & manual offline UPI recording by staff | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M8 | `V8` (`payment_records`), `OfflinePaymentService`, `PosWorkspace.tsx`, `BookingReceipt.tsx` | `STAFF_RECORDED` entries preserved compatibly alongside `GATEWAY_VERIFIED` (`V9`) | Done (M8) |
+| Refund calculation & Razorpay refund API | P0 | MVP | `PARTIALLY IMPLEMENTED` | M9A / M9B | `V9` (`payment_compensations`), `PaymentOrchestrationService` | Late/duplicate captures durably queue `payment_compensations`; actual refund execution belongs to M9B | M9B |
+| Platform commission, settlement & 18% GST calculation | P0 | MVP | `PARTIALLY IMPLEMENTED` | M9A / M9C | `V9` (`tenant_billing_configs`) | Commercial config foundation seeded (`tax_enabled = false`); ledger, commission snapshots & settlements in M9C | M9C |
+| Payment reconciliation & orphaned payment recovery | P0 | MVP | `PARTIALLY IMPLEMENTED` | M9A / M9B | `PaymentRecoveryScheduler`, `ReservationExpiryService`, `webhook_events` | Startup/scheduled ambiguous attempt & failed webhook recovery live; full reconciliation dashboard in M9B | M9A / M9B |
+| Duplicate payment prevention (idempotency) | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M5 / M9A | `idempotency_records` (`V5`), `payment_attempts` & `webhook_events` (`V9`) | Unique idempotency keys, `(gateway_name, gateway_payment_id)` uniqueness & `DUPLICATE_CAPTURE` compensation | Done (M9A) |
 | Split payment across team members | P2 | Phase 2 | `INTENTIONALLY DEFERRED` | — | — | Post-MVP | M13+ |
 | Payment history per booking & owner dashboard | P0/P1 | MVP | `NOT IMPLEMENTED` | — | — | — | M9 |
 

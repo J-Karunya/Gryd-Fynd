@@ -17,6 +17,7 @@ import com.grydfynd.venue.repository.GroundRepository;
 import com.grydfynd.venue.repository.OperatingHoursRepository;
 import com.grydfynd.venue.repository.PricingRuleRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.*;
 import java.util.ArrayList;
@@ -73,6 +74,7 @@ public class SlotGenerationService {
      * requireOwnerAccess=false → only ACTIVE venues/grounds are shown.
      * requireOwnerAccess=true  → allows DRAFT/MAINTENANCE ground preview (owner dashboard).
      */
+    @Transactional(readOnly = true)
     public GroundAvailabilityResponse generateForDate(UUID groundId, LocalDate date, boolean requireOwnerAccess) {
 
         // ── 1. Load ground ────────────────────────────────────

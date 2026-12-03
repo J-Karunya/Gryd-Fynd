@@ -24,3 +24,19 @@ grydfynd:
     expiry-batch-size: 50
     dev-confirmation-enabled: true
     idempotency-ttl-hours: 24
+  payment:
+    gateway-enabled: false
+    simulated-gateway-enabled: false
+    max-payment-pending-extension-minutes: 5
+    payment-order-validity-minutes: 5
+    unresolved-recovery-interval-ms: 60000
+    webhook-retry-delay-seconds: 15
+    webhook-max-retries: 5
+    razorpay:
+      test-mode: true
+      base-url: https://api.razorpay.com/v1
+      key-id: ""
+      key-secret: ""
+      webhook-secret: ""
+      connect-timeout-ms: 2000
+      read-timeout-ms: 3000

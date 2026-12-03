@@ -4,7 +4,9 @@ import com.grydfynd.auth.entity.User;
 import com.grydfynd.auth.enums.MembershipStatus;
 import com.grydfynd.auth.enums.RoleType;
 import com.grydfynd.auth.repository.UserRepository;
+import com.grydfynd.calendar.realtime.CalendarChangedEvent;
 import com.grydfynd.common.exception.DuplicateResourceException;
+import org.springframework.context.ApplicationEventPublisher;
 import com.grydfynd.common.exception.ResourceNotFoundException;
 import com.grydfynd.tenant.entity.Tenant;
 import com.grydfynd.tenant.entity.TenantMembership;
@@ -39,6 +41,7 @@ public class VenueService {
     private final TenantMembershipRepository tenantMembershipRepository;
     private final UserRepository userRepository;
     private final AmenityRepository amenityRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     private static final Pattern NONLATIN = Pattern.compile("[^\\w-]");
     private static final Pattern WHITESPACE = Pattern.compile("[\\s]");
@@ -48,13 +51,15 @@ public class VenueService {
                         TenantRepository tenantRepository,
                         TenantMembershipRepository tenantMembershipRepository,
                         UserRepository userRepository,
-                        AmenityRepository amenityRepository) {
+                        AmenityRepository amenityRepository,
+                        ApplicationEventPublisher eventPublisher) {
         this.venueRepository = venueRepository;
         this.groundRepository = groundRepository;
         this.tenantRepository = tenantRepository;
         this.tenantMembershipRepository = tenantMembershipRepository;
         this.userRepository = userRepository;
         this.amenityRepository = amenityRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     public void verifyTenantAccess(UUID userId, UUID tenantId, boolean requireOwnerOrManager) {
@@ -115,6 +120,8 @@ public class VenueService {
 
         Venue saved = venueRepository.save(venue);
         venueRepository.syncLocation(saved.getId(), saved.getLongitude(), saved.getLatitude());
+        eventPublisher.publishEvent(CalendarChangedEvent.forVenueConfig(
+                saved.getTenant().getId(), saved.getId(), null));
         return mapToVenueResponse(saved);
     }
 
@@ -173,6 +180,8 @@ public class VenueService {
         venue.setUpdatedAt(Instant.now());
         Venue saved = venueRepository.save(venue);
         venueRepository.syncLocation(saved.getId(), saved.getLongitude(), saved.getLatitude());
+        eventPublisher.publishEvent(CalendarChangedEvent.forVenueConfig(
+                saved.getTenant().getId(), saved.getId(), null));
         return mapToVenueResponse(saved);
     }
 
@@ -188,6 +197,8 @@ public class VenueService {
             venue.setVenueStatus(newStatus);
             venue.setUpdatedAt(Instant.now());
             Venue saved = venueRepository.save(venue);
+            eventPublisher.publishEvent(CalendarChangedEvent.forVenueConfig(
+                    saved.getTenant().getId(), saved.getId(), null));
             return mapToVenueResponse(saved);
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Invalid venue status: " + status);
@@ -203,6 +214,8 @@ public class VenueService {
         venue.setUpdatedAt(Instant.now());
         Venue saved = venueRepository.save(venue);
         venueRepository.syncLocation(saved.getId(), saved.getLongitude(), saved.getLatitude());
+        eventPublisher.publishEvent(CalendarChangedEvent.forVenueConfig(
+                saved.getTenant().getId(), saved.getId(), null));
         return mapToVenueResponse(saved);
     }
 

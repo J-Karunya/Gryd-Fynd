@@ -145,6 +145,12 @@ function VenueDetailContent() {
               <option value="DRAFT">DRAFT</option>
             </select>
             <Link
+              href="/owner/calendar"
+              className="bg-brand-600 text-white text-xs px-3.5 py-2 rounded-lg font-medium hover:bg-brand-700 shadow-sm"
+            >
+              🗓️ Unified Calendar
+            </Link>
+            <Link
               href={`/owner/venues/${venue.id}/availability`}
               className="bg-green-600 text-white text-xs px-3.5 py-2 rounded-lg font-medium hover:bg-green-700 shadow-sm"
             >
@@ -214,7 +220,7 @@ function VenueDetailContent() {
 
           {grounds.length === 0 ? (
             <div className="p-8 text-center text-sm text-gray-400">
-              No grounds configured yet. Click "+ Add Ground / Court" to add your first pitch or court.
+              No grounds configured yet. Click &ldquo;+ Add Ground / Court&rdquo; to add your first pitch or court.
             </div>
           ) : (
             <div className="overflow-x-auto">

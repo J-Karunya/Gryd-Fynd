@@ -11,6 +11,7 @@ public class TenantMembershipDto {
     private String businessName;
     private RoleType role;
     private MembershipStatus membershipStatus;
+    private boolean canCollectOfflinePayments;
 
     public TenantMembershipDto() {}
 
@@ -19,6 +20,12 @@ public class TenantMembershipDto {
         this.businessName = businessName;
         this.role = role;
         this.membershipStatus = membershipStatus;
+    }
+
+    public TenantMembershipDto(UUID tenantId, String businessName, RoleType role,
+                               MembershipStatus membershipStatus, boolean canCollectOfflinePayments) {
+        this(tenantId, businessName, role, membershipStatus);
+        this.canCollectOfflinePayments = canCollectOfflinePayments;
     }
 
     public UUID getTenantId() { return tenantId; }
@@ -32,4 +39,9 @@ public class TenantMembershipDto {
 
     public MembershipStatus getMembershipStatus() { return membershipStatus; }
     public void setMembershipStatus(MembershipStatus membershipStatus) { this.membershipStatus = membershipStatus; }
+
+    public boolean isCanCollectOfflinePayments() { return canCollectOfflinePayments; }
+    public void setCanCollectOfflinePayments(boolean canCollectOfflinePayments) {
+        this.canCollectOfflinePayments = canCollectOfflinePayments;
+    }
 }

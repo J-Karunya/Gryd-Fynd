@@ -55,7 +55,7 @@ public class BookingService {
         BookingDetails booking = bookingDetailsRepository.findByIdWithFullDetails(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found: " + bookingId));
 
-        if (!booking.getCustomer().getId().equals(customerId)) {
+        if (booking.getCustomer() == null || !booking.getCustomer().getId().equals(customerId)) {
             throw new SecurityException("Access denied: This booking does not belong to you.");
         }
 
@@ -82,15 +82,19 @@ public class BookingService {
         dto.setCurrency(booking.getCurrency());
         dto.setBookingSource(booking.getBookingSource().name());
         dto.setExpiresAt(res.getExpiresAt());
+        dto.setPaymentDeadlineAt(res.getPaymentDeadlineAt());
+        dto.setPaymentOutcome(booking.getPaymentOutcome() != null ? booking.getPaymentOutcome().name() : "NONE");
         dto.setConfirmedAt(booking.getConfirmedAt());
         dto.setCancelledAt(booking.getCancelledAt());
         dto.setCancellationReason(booking.getCancellationReason());
         dto.setCreatedAt(booking.getCreatedAt());
         dto.setServerTime(Instant.now());
 
-        // A booking is cancellable if it is HELD or CONFIRMED
+        // A booking is cancellable if it is HELD, PAYMENT_PENDING, or CONFIRMED
         ReservationStatus status = res.getReservationStatus();
-        dto.setCancellable(status == ReservationStatus.HELD || status == ReservationStatus.CONFIRMED);
+        dto.setCancellable(status == ReservationStatus.HELD
+                || status == ReservationStatus.PAYMENT_PENDING
+                || status == ReservationStatus.CONFIRMED);
 
         return dto;
     }

@@ -5,6 +5,7 @@ import com.grydfynd.tenant.dto.AddStaffRequest;
 import com.grydfynd.tenant.dto.TenantCreateRequest;
 import com.grydfynd.tenant.dto.TenantMemberResponse;
 import com.grydfynd.tenant.dto.TenantResponse;
+import com.grydfynd.tenant.dto.UpdateStaffPermissionsRequest;
 import com.grydfynd.tenant.service.TenantService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -57,6 +58,16 @@ public class TenantController {
             @Valid @RequestBody AddStaffRequest request) {
         TenantMemberResponse member = tenantService.addStaff(principal.getId(), id, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(member);
+    }
+
+    @PutMapping("/{id}/members/{userId}/permissions")
+    public ResponseEntity<TenantMemberResponse> updateStaffPermissions(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID id,
+            @PathVariable UUID userId,
+            @RequestBody UpdateStaffPermissionsRequest request) {
+        return ResponseEntity.ok(
+                tenantService.updateStaffPermissions(principal.getId(), id, userId, request));
     }
 
     @DeleteMapping("/{id}/members/{userId}")

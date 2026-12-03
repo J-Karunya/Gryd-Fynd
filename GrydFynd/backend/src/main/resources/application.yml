@@ -74,8 +74,32 @@ grydfynd:
     hold-duration-minutes: ${BOOKING_HOLD_DURATION_MINUTES:10}
     expiry-check-interval-ms: ${BOOKING_EXPIRY_CHECK_MS:15000}
     expiry-batch-size: ${BOOKING_EXPIRY_BATCH_SIZE:50}
-    dev-confirmation-enabled: ${BOOKING_DEV_CONFIRM_ENABLED:true}
+    dev-confirmation-enabled: ${BOOKING_DEV_CONFIRM_ENABLED:false}
     idempotency-ttl-hours: ${BOOKING_IDEMPOTENCY_TTL_HOURS:24}
+  payment:
+    gateway-enabled: ${PAYMENT_GATEWAY_ENABLED:false}
+    simulated-gateway-enabled: ${PAYMENT_SIMULATED_ENABLED:false}
+    max-payment-pending-extension-minutes: ${PAYMENT_MAX_EXTENSION_MINUTES:5}
+    payment-order-validity-minutes: ${PAYMENT_ORDER_VALIDITY_MINUTES:5}
+    unresolved-recovery-interval-ms: ${PAYMENT_RECOVERY_INTERVAL_MS:30000}
+    webhook-retry-delay-seconds: ${PAYMENT_WEBHOOK_RETRY_DELAY_SECONDS:15}
+    webhook-max-retries: ${PAYMENT_WEBHOOK_MAX_RETRIES:5}
+    razorpay:
+      test-mode: ${RAZORPAY_TEST_MODE:true}
+      base-url: ${RAZORPAY_BASE_URL:https://api.razorpay.com/v1}
+      key-id: ${RAZORPAY_KEY_ID:}
+      key-secret: ${RAZORPAY_KEY_SECRET:}
+      webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+      connect-timeout-ms: ${RAZORPAY_CONNECT_TIMEOUT_MS:5000}
+      read-timeout-ms: ${RAZORPAY_READ_TIMEOUT_MS:10000}
+  calendar:
+    max-range-days: ${CALENDAR_MAX_RANGE_DAYS:31}
+    max-grounds: ${CALENDAR_MAX_GROUNDS:50}
+  websocket:
+    heartbeat-ms: ${WS_HEARTBEAT_MS:10000}
+    max-total-sessions: ${WS_MAX_TOTAL_SESSIONS:1000}
+    max-sessions-per-user: ${WS_MAX_SESSIONS_PER_USER:10}
+    session-sweep-interval-ms: ${WS_SESSION_SWEEP_MS:5000}
 
 logging:
   pattern:

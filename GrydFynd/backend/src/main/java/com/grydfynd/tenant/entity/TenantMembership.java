@@ -33,6 +33,9 @@ public class TenantMembership {
     @Column(name = "membership_status", nullable = false)
     private MembershipStatus membershipStatus = MembershipStatus.ACTIVE;
 
+    @Column(name = "can_collect_offline_payments", nullable = false)
+    private boolean canCollectOfflinePayments = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -70,6 +73,11 @@ public class TenantMembership {
 
     public MembershipStatus getMembershipStatus() { return membershipStatus; }
     public void setMembershipStatus(MembershipStatus membershipStatus) { this.membershipStatus = membershipStatus; }
+
+    public boolean isCanCollectOfflinePayments() { return canCollectOfflinePayments; }
+    public void setCanCollectOfflinePayments(boolean canCollectOfflinePayments) {
+        this.canCollectOfflinePayments = canCollectOfflinePayments;
+    }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
