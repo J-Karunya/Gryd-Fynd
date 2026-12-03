@@ -20,6 +20,15 @@ public interface PaymentCompensationRepository extends JpaRepository<PaymentComp
     @Query("SELECT c FROM PaymentCompensation c WHERE c.id = :id")
     Optional<PaymentCompensation> findByIdForUpdate(@Param("id") UUID id);
 
+    @Query("""
+        SELECT c FROM PaymentCompensation c
+        JOIN FETCH c.paymentRecord
+        JOIN FETCH c.tenant
+        JOIN FETCH c.booking
+        WHERE c.id = :id
+        """)
+    Optional<PaymentCompensation> findByIdWithDetails(@Param("id") UUID id);
+
     Optional<PaymentCompensation> findByPaymentRecordId(UUID paymentRecordId);
 
     List<PaymentCompensation> findAllByBookingIdOrderByCreatedAtDesc(UUID bookingId);

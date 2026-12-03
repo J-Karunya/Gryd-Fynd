@@ -11,12 +11,13 @@ import { TenantMembership } from '@/types/auth';
 export default function Header() {
   const { user, isAuthenticated, logout } = useAuth();
 
-  const isOwner =
+  const isStrictOwner =
     user?.globalRoles?.includes('VENUE_OWNER') ||
+    user?.memberships?.some((m: TenantMembership) => m.role === 'VENUE_OWNER');
+  const isOwner =
+    isStrictOwner ||
     user?.globalRoles?.includes('VENUE_MANAGER') ||
-    user?.memberships?.some(
-      (m: TenantMembership) => m.role === 'VENUE_OWNER' || m.role === 'VENUE_MANAGER'
-    );
+    user?.memberships?.some((m: TenantMembership) => m.role === 'VENUE_MANAGER');
   const isFinance =
     user?.globalRoles?.includes('FINANCE_MANAGER') ||
     user?.memberships?.some((m: TenantMembership) => m.role === 'FINANCE_MANAGER');
@@ -68,9 +69,14 @@ export default function Header() {
                 </Link>
               </>
             )}
-            {(isOwner || isFinance || isAdmin) && (
+            {(isStrictOwner || isFinance || isAdmin) && (
               <Link href="/admin/finance/reconciliation" className="text-sm font-medium text-indigo-600 hover:text-indigo-700 transition-colors">
                 Reconciliation
+              </Link>
+            )}
+            {isFinance && !isOwner && (
+              <Link href="/owner/refunds" className="text-sm font-medium text-gray-600 hover:text-brand-600 transition-colors">
+                Refunds
               </Link>
             )}
             {isStaff && !isOwner && (

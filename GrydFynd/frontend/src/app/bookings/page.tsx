@@ -9,11 +9,11 @@ import type { BookingResponse, BookingListResponse } from '@/types/booking';
 import Header from '@/components/ui/Header';
 import Footer from '@/components/ui/Footer';
 
-function formatDate(iso: string, timezone: string): string {
+function formatDate(iso: string, timezone?: string | null): string {
   return new Intl.DateTimeFormat('en-IN', {
     dateStyle: 'medium',
     timeStyle: 'short',
-    timeZone: timezone,
+    timeZone: timezone || 'Asia/Kolkata',
   }).format(new Date(iso));
 }
 
@@ -35,7 +35,7 @@ function BookingRow({ booking }: { booking: BookingResponse }) {
           {' – '}
           {new Intl.DateTimeFormat('en-IN', {
             timeStyle: 'short',
-            timeZone: booking.venueTimezone,
+            timeZone: booking.venueTimezone || 'Asia/Kolkata',
           }).format(new Date(booking.endTime))}
         </p>
       </div>

@@ -239,9 +239,8 @@ public class CalendarQueryService {
         boolean isHeldOrConfirmed = ReservationStatus.HELD.name().equals(row.reservationStatus())
                 || ReservationStatus.CONFIRMED.name().equals(row.reservationStatus());
         boolean isActiveMaintenance = isMaintenance && ReservationStatus.MAINTENANCE.name().equals(row.reservationStatus());
-        int collectedAmount = row.collectedPaise() != null ? row.collectedPaise() : 0;
 
-        dto.setCancellable(canMutate && !isMaintenance && row.bookingId() != null && isHeldOrConfirmed && collectedAmount == 0);
+        dto.setCancellable(canMutate && !isMaintenance && row.bookingId() != null && isHeldOrConfirmed);
         dto.setEditableMaintenance(canMutate && isActiveMaintenance);
         dto.setReleasableMaintenance(canMutate && isActiveMaintenance);
         return dto;

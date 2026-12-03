@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { useAuth } from '@/hooks/useAuth';
@@ -33,8 +33,12 @@ const STATUS_FILTERS: (RefundStatus | '')[] = [
 
 function OwnerRefundsContent() {
   const { user } = useAuth();
-  const memberships: TenantMembership[] = (user?.memberships || []).filter((m) =>
-    ['VENUE_OWNER', 'VENUE_MANAGER', 'FINANCE_MANAGER'].includes(m.role)
+  const memberships: TenantMembership[] = useMemo(
+    () =>
+      (user?.memberships || []).filter((m) =>
+        ['VENUE_OWNER', 'VENUE_MANAGER', 'FINANCE_MANAGER'].includes(m.role)
+      ),
+    [user?.memberships]
   );
 
   const [selectedTenantId, setSelectedTenantId] = useState<string>('');
@@ -60,11 +64,18 @@ function OwnerRefundsContent() {
   useEffect(() => {
     if (memberships.length > 0 && !selectedTenantId) {
       setSelectedTenantId(memberships[0].tenantId);
+    } else if (user && memberships.length === 0) {
+      setLoading(false);
     }
-  }, [memberships, selectedTenantId]);
+  }, [user, memberships, selectedTenantId]);
 
   const loadRefunds = useCallback(async () => {
-    if (!selectedTenantId) return;
+    if (!selectedTenantId) {
+      if (user && memberships.length === 0) {
+        setLoading(false);
+      }
+      return;
+    }
     setLoading(true);
     setError(null);
     const res = await fetchTenantRefunds(selectedTenantId, {
@@ -80,7 +91,7 @@ function OwnerRefundsContent() {
       setError(res.error ?? 'Failed to fetch refunds.');
     }
     setLoading(false);
-  }, [selectedTenantId, statusFilter, methodFilter]);
+  }, [selectedTenantId, statusFilter, methodFilter, user, memberships.length]);
 
   useEffect(() => {
     loadRefunds();

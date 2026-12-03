@@ -97,7 +97,13 @@ function StaffBookingDetailInner() {
   );
 
   const loadDetail = useCallback(async () => {
-    if (!queryTenantId || !bookingId) return;
+    if (!queryTenantId || !bookingId) {
+      if (user) {
+        setError('Missing facility tenant context for booking inspection.');
+        setLoading(false);
+      }
+      return;
+    }
     setLoading(true);
     setError(null);
     const res = await fetchPosBookingDetail(queryTenantId, bookingId);
@@ -118,7 +124,7 @@ function StaffBookingDetailInner() {
       setError(res.error || 'Failed to load booking detail.');
     }
     setLoading(false);
-  }, [queryTenantId, bookingId, canExecuteRefund]);
+  }, [queryTenantId, bookingId, canExecuteRefund, user]);
 
   useEffect(() => {
     loadDetail();

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { useAuth } from '@/hooks/useAuth';
@@ -16,7 +16,10 @@ function VenuesContent() {
   const [venues, setVenues] = useState<Venue[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
-  const memberships: any[] = user?.memberships || [];
+  const memberships: TenantMembership[] = useMemo(
+    () => user?.memberships || [],
+    [user?.memberships]
+  );
 
   useEffect(() => {
     if (memberships.length > 0 && !selectedTenantId) {

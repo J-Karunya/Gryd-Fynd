@@ -150,8 +150,9 @@ class RefundGatewayAndWebhookWireMockIntegrationTest {
     private PaidSetup createCapturedGatewayBooking(int hour, String sfx) throws Exception {
         BookingDetails booking = createHoldFor(customer, hour);
 
-        String gwOrderId = "order_rf_" + sfx;
-        String gwPayId = "pay_rf_" + sfx;
+        String uid = UUID.randomUUID().toString().substring(0, 6);
+        String gwOrderId = "order_rf_" + sfx + "_" + uid;
+        String gwPayId = "pay_rf_" + sfx + "_" + uid;
 
         wireMock.stubFor(WireMock.post(urlEqualTo("/orders"))
                 .willReturn(okJson("{\"id\":\"" + gwOrderId + "\",\"amount\":100000,\"currency\":\"INR\",\"status\":\"created\",\"receipt\":\"" + booking.getBookingReference() + "\"}")));
@@ -181,7 +182,7 @@ class RefundGatewayAndWebhookWireMockIntegrationTest {
     @Test
     void paidCancellation_dispatchesRazorpayRefund_releasesSlot_andAllowsRebooking() throws Exception {
         PaidSetup setup = createCapturedGatewayBooking(8, "cxl1");
-        String gwRefundId = "rfnd_wm_full_1";
+        String gwRefundId = "rfnd_wm_full_" + UUID.randomUUID().toString().substring(0, 6);
 
         wireMock.stubFor(WireMock.post(urlEqualTo("/payments/" + setup.gwPayId() + "/refund"))
                 .willReturn(okJson("{\"id\":\"" + gwRefundId + "\",\"payment_id\":\"" + setup.gwPayId()
@@ -222,7 +223,7 @@ class RefundGatewayAndWebhookWireMockIntegrationTest {
     @Test
     void gatewayTimeoutDuringRefundDispatch_marksReconciliationRequired_andRecoversWithoutDuplicateRefund() throws Exception {
         PaidSetup setup = createCapturedGatewayBooking(10, "tmo1");
-        String gwRefundId = "rfnd_wm_recovered_1";
+        String gwRefundId = "rfnd_wm_rec_" + UUID.randomUUID().toString().substring(0, 6);
 
         wireMock.stubFor(WireMock.post(urlEqualTo("/payments/" + setup.gwPayId() + "/refund"))
                 .inScenario("RefundTimeout")
@@ -268,8 +269,9 @@ class RefundGatewayAndWebhookWireMockIntegrationTest {
     @Test
     void pendingRefundWebhook_nonRegression_forgedSignatureRejection_andRetryAfterFailure() throws Exception {
         PaidSetup setup = createCapturedGatewayBooking(12, "wh1");
-        String gwRefundIdFail = "rfnd_wm_fail_1";
-        String gwRefundIdRetry = "rfnd_wm_retry_2";
+        String uidWh = UUID.randomUUID().toString().substring(0, 6);
+        String gwRefundIdFail = "rfnd_wm_fail_" + uidWh;
+        String gwRefundIdRetry = "rfnd_wm_retry_" + uidWh;
 
         wireMock.stubFor(WireMock.post(urlEqualTo("/payments/" + setup.gwPayId() + "/refund"))
                 .willReturn(okJson("{\"id\":\"" + gwRefundIdFail + "\",\"payment_id\":\"" + setup.gwPayId()
@@ -305,7 +307,7 @@ class RefundGatewayAndWebhookWireMockIntegrationTest {
         String validSig = HmacSignatureVerifier.computeHmacSha256Hex(failedWebhookBody, WEBHOOK_SECRET);
         mockMvc.perform(post("/api/v1/webhooks/razorpay")
                         .header("X-Razorpay-Signature", validSig)
-                        .header("X-Razorpay-Event-Id", "evt_rfnd_fail_1")
+                        .header("X-Razorpay-Event-Id", "evt_rfnd_fail_" + uidWh)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(failedWebhookBody))
                 .andExpect(status().isOk())
@@ -322,7 +324,7 @@ class RefundGatewayAndWebhookWireMockIntegrationTest {
                 + gwRefundIdFail + "\",\"payment_id\":\"" + setup.gwPayId() + "\",\"amount\":50000,\"currency\":\"INR\",\"status\":\"pending\"}}}}";
         mockMvc.perform(post("/api/v1/webhooks/razorpay")
                         .header("X-Razorpay-Signature", HmacSignatureVerifier.computeHmacSha256Hex(createdBody, WEBHOOK_SECRET))
-                        .header("X-Razorpay-Event-Id", "evt_rfnd_ooo_1")
+                        .header("X-Razorpay-Event-Id", "evt_rfnd_ooo_" + uidWh)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(createdBody))
                 .andExpect(status().isOk());

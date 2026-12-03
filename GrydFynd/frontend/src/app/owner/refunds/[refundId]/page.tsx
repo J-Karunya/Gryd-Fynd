@@ -25,7 +25,13 @@ function RefundDetailInner() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    if (!tenantId || !refundId) return;
+    if (!tenantId || !refundId) {
+      if (user) {
+        setError('Missing facility tenant context for refund inspection.');
+        setLoading(false);
+      }
+      return;
+    }
     setLoading(true);
     const res = await fetchTenantRefundDetail(tenantId, refundId);
     if (res.ok && res.data) {
@@ -34,7 +40,7 @@ function RefundDetailInner() {
       setError(res.error ?? 'Failed to load refund details.');
     }
     setLoading(false);
-  }, [tenantId, refundId]);
+  }, [tenantId, refundId, user]);
 
   useEffect(() => {
     load();

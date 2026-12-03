@@ -32,7 +32,7 @@ public class PaymentCompensationService {
     }
 
     public Refund executeCompensation(UUID compensationId, UUID actorUserId, boolean throwIfUnavailable) {
-        PaymentCompensation comp = compensationRepository.findById(compensationId)
+        PaymentCompensation comp = compensationRepository.findByIdWithDetails(compensationId)
                 .orElseThrow(() -> new ResourceNotFoundException("PaymentCompensation not found: " + compensationId));
 
         if (comp.getStatus() == CompensationStatus.COMPLETED) {

@@ -229,3 +229,19 @@
 - [x] Playwright Chromium E2E suite: **5/5 tests passed** across Pass A (simulated checkout 5-scenario flow, `realtime-calendar`, `staff-pos`) & Pass B (`disabled-gateway.spec.ts`).
 - [x] Frontend `tsc --noEmit`, `next lint`, and `next build` passed after final edit.
 - [x] Documentation created/updated (`payment-architecture.md`, `razorpay-integration.md`, `payment-state-machine.md`, `architecture-decisions.md`, `feature-traceability-matrix.md`, `roadmap-alignment.md`, `milestones.md`, `development-log.md`, `.env.example`).
+
+---
+
+## Milestone 9B — Refunds, Payment Reconciliation & Financial Recovery *(Completed & Verified)*
+
+- [x] Schema migration (`V10__refunds_and_payment_reconciliation.sql`): added `cancellation_policies`, `refunds`, `refund_audit_events`, `payment_corrections`, `reconciliation_cases`, and `reconciliation_work_items`, plus partial uniqueness (`uq_refunds_compensation WHERE compensation_id IS NOT NULL AND refund_status <> 'FAILED'`) and claim/query indexes verified via PostgreSQL `EXPLAIN`.
+- [x] Configurable versioned cancellation policies (`CancellationPolicyService`, `CancellationPolicyController`) with two-sided time-to-kickoff evaluation, venue-forced 100% refunds, and immutable policy snapshots on cancellation.
+- [x] Gateway & simulated refund adapters (`RazorpayPaymentGateway`, `SimulatedPaymentGateway`, `SimulatedGatewayController` behind `@Profile({"dev","test"})`) gated by `grydfynd.payment.production-refund-enabled=false` by default; offline Cash/UPI refund recording and settlement (`OfflineRefundService`); immutable payment corrections (`PaymentCorrectionService`, preserving original amount).
+- [x] Shared refund state machine and orchestration (`RefundEligibilityService`, `RefundStateService`, `RefundOrchestrationService`), unlocking paid booking cancellations cleanly across online (`/api/v1/bookings/{id}/cancel`), calendar (`/api/v1/tenants/{tenantId}/calendar/events/{reservationId}/cancel`), and POS (`/api/v1/tenants/{tenantId}/pos/bookings/{id}/cancel`).
+- [x] Refund webhook processing (`refund.created`, `refund.processed`, `refund.failed`) with HMAC-SHA256 verification and automatic dead-letter case escalation (`WebhookProcessingService`).
+- [x] Durable PostgreSQL `FOR UPDATE SKIP LOCKED` lease worker, exponential retry policy, metrics contributor (`/actuator/info` `reconciliation`), compensation auto-execution (`No Auto Re-acquisition` enforced), and manual review case workflow (`ReconciliationClaimService`, `ReconciliationWorker`, `ReconciliationQueueService`, `PaymentCompensationService`, `ReconciliationMetricsService`, `ReconciliationController`).
+- [x] Frontend UI: `CancellationDialog`, `OwnerCancellationDialog`, `RefundStatusTimeline`, `/owner/refunds`, `/owner/refunds/[refundId]`, `/admin/finance/reconciliation`, POS booking correction/refund modals, and public `/venues/[venueId]/availability` discovery fix.
+- [x] Automated backend JUnit 5 + PostgreSQL + WireMock suite (`mvn clean test package`): **41/41 tests passed** (`0` failures, `0` errors, `0` skipped — 32 regression + 9 M9B tests).
+- [x] Playwright Chromium E2E suite: **6/6 tests passed** across Pass A (**5/5**: `m9b-refunds-reconciliation`, `payment-checkout`, `realtime-calendar` unit + E2E, `staff-pos`) and Pass B (**1/1**: `disabled-gateway`). Live Razorpay sandbox refund API remains `BLOCKED — CREDENTIALS REQUIRED`.
+- [x] Frontend `tsc --noEmit`, `next lint`, and `next build` passed across **30 routes**.
+- [x] Documentation created/updated (`refund-architecture.md`, `refund-state-machine.md`, `cancellation-policy-engine.md`, `reconciliation-engine.md`, `payment-corrections-and-offline-refunds.md`, `architecture.md`, `architecture-decisions.md`, `booking-engine.md`, `payment-architecture.md`, `payment-state-machine.md`, `razorpay-integration.md`, `milestones.md`, `development-log.md`, `roadmap-alignment.md`, `feature-traceability-matrix.md`, `.env.example`).

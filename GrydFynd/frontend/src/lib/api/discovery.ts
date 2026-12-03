@@ -1,5 +1,5 @@
+import { getApiBaseUrl } from './client';
 // Discovery API client
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080';
 
 export interface SportDto {
   id: string;
@@ -121,26 +121,26 @@ function buildQuery(params: VenueSearchParams): string {
 }
 
 export async function fetchDiscoverySports(): Promise<SportDto[]> {
-  const res = await fetch(`${API_BASE}/api/v1/discovery/sports`, { cache: 'no-store' });
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/discovery/sports`, { cache: 'no-store' });
   if (!res.ok) throw new Error('Failed to fetch sports');
   return res.json();
 }
 
 export async function fetchDiscoveryAmenities(): Promise<AmenityDto[]> {
-  const res = await fetch(`${API_BASE}/api/v1/discovery/amenities`, { cache: 'no-store' });
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/discovery/amenities`, { cache: 'no-store' });
   if (!res.ok) throw new Error('Failed to fetch amenities');
   return res.json();
 }
 
 export async function fetchDiscoveryCities(): Promise<string[]> {
-  const res = await fetch(`${API_BASE}/api/v1/discovery/cities`, { cache: 'no-store' });
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/discovery/cities`, { cache: 'no-store' });
   if (!res.ok) throw new Error('Failed to fetch cities');
   return res.json();
 }
 
 export async function searchVenues(params: VenueSearchParams): Promise<DiscoveryPageResponse> {
   const query = buildQuery(params);
-  const res = await fetch(`${API_BASE}/api/v1/discovery/venues${query}`, { cache: 'no-store' });
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/discovery/venues${query}`, { cache: 'no-store' });
   if (!res.ok) {
     let message = 'Failed to search venues';
     try {
@@ -155,13 +155,13 @@ export async function searchVenues(params: VenueSearchParams): Promise<Discovery
 }
 
 export async function fetchPublicVenue(venueId: string): Promise<VenueDetailDto> {
-  const res = await fetch(`${API_BASE}/api/v1/discovery/venues/${venueId}`, { cache: 'no-store' });
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/discovery/venues/${venueId}`, { cache: 'no-store' });
   if (!res.ok) throw new Error('Venue not found');
   return res.json();
 }
 
 export async function fetchPublicVenueGrounds(venueId: string): Promise<PublicGroundDto[]> {
-  const res = await fetch(`${API_BASE}/api/v1/discovery/venues/${venueId}/grounds`, { cache: 'no-store' });
+  const res = await fetch(`${getApiBaseUrl()}/api/v1/discovery/venues/${venueId}/grounds`, { cache: 'no-store' });
   if (!res.ok) throw new Error('Failed to fetch grounds');
   return res.json();
 }

@@ -41,7 +41,7 @@ public interface PaymentAttemptRepository extends JpaRepository<PaymentAttempt, 
         SELECT pa.id FROM PaymentAttempt pa
         WHERE pa.status IN :statuses
           AND (pa.nextRecoveryAt IS NULL OR pa.nextRecoveryAt <= :now)
-        ORDER BY pa.createdAt ASC
+        ORDER BY pa.nextRecoveryAt ASC NULLS FIRST, pa.createdAt ASC
         LIMIT :batchSize
         """)
     List<UUID> findRecoverableAttemptIds(

@@ -111,7 +111,9 @@ public class PaymentCorrectionService {
         correction.setBooking(lockedBooking);
         correction.setPaymentRecord(lockedPr);
         correction.setCorrectionType(correctionType != null ? correctionType : PaymentCorrectionType.AMOUNT_ADJUSTMENT_DOWN);
+        correction.setOriginalRecordedPaise(lockedPr.getAmountPaise());
         correction.setCorrectionDeltaPaise(correctionDeltaPaise);
+        correction.setCurrency(lockedPr.getCurrency());
         correction.setReason(reason.trim());
         correction.setCorrectedByUser(ctx.user());
         correction.setIdempotencyKey(cleanKey);

@@ -560,7 +560,7 @@ public class PaymentOrchestrationService {
                 saved.getId(),
                 booking.getTenant(),
                 booking,
-                now.plusSeconds(10)
+                now
         );
     }
 

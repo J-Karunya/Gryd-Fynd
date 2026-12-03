@@ -25,7 +25,11 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     private static final String SIM_WEBHOOK_SECRET = "grydfynd-dev-sim-webhook-not-for-prod";
 
     private final PaymentProperties properties;
-    private final AtomicLong seq = new AtomicLong(1000);
+    private final AtomicLong seq = new AtomicLong(System.currentTimeMillis());
+
+    private String nextSuffix() {
+        return seq.incrementAndGet() + "_" + UUID.randomUUID().toString().replace("-", "").substring(0, 6);
+    }
     private final Map<String, GatewayOrderResult> orders = new ConcurrentHashMap<>();
     private final Map<String, List<GatewayPaymentDetails>> paymentsByOrder = new ConcurrentHashMap<>();
     private final Map<String, GatewayPaymentDetails> paymentsById = new ConcurrentHashMap<>();
@@ -66,7 +70,7 @@ public class SimulatedPaymentGateway implements PaymentGateway {
         if (!isAvailable()) {
             throw new GatewayUnavailableException("Simulated payment gateway is disabled.");
         }
-        String orderId = "sim_order_" + seq.incrementAndGet();
+        String orderId = "sim_order_" + nextSuffix();
         GatewayOrderResult result = new GatewayOrderResult(
                 gatewayName(),
                 orderId,
@@ -126,7 +130,7 @@ public class SimulatedPaymentGateway implements PaymentGateway {
         }
         GatewayRefundStatus forced = nextRefundOutcome.getAndSet(null);
         GatewayRefundStatus status = forced != null ? forced : GatewayRefundStatus.PROCESSED;
-        String refundId = "sim_rfnd_" + seq.incrementAndGet();
+        String refundId = "sim_rfnd_" + nextSuffix();
         String failureCode = status == GatewayRefundStatus.FAILED ? "SIMULATED_REFUND_FAILED" : null;
         String failureReason = status == GatewayRefundStatus.FAILED ? "Simulated gateway refund failure" : null;
         Instant processedAt = status == GatewayRefundStatus.PROCESSED ? Instant.now() : null;
@@ -230,7 +234,7 @@ public class SimulatedPaymentGateway implements PaymentGateway {
         if (!isAvailable()) {
             throw new GatewayUnavailableException("Simulated payment gateway is disabled.");
         }
-        String paymentId = "sim_pay_" + seq.incrementAndGet();
+        String paymentId = "sim_pay_" + nextSuffix();
         Instant capturedAt = status == GatewayPaymentStatus.CAPTURED ? Instant.now() : null;
         GatewayPaymentDetails details = new GatewayPaymentDetails(
                 gatewayName(),

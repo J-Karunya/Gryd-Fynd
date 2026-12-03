@@ -161,7 +161,7 @@ class OfflineRefundAndCorrectionAuthorizationTest {
 
         mockMvc.perform(post("/api/v1/tenants/" + tenant.getId() + "/payments/" + pr.getId() + "/corrections")
                         .header("Authorization", "Bearer " + tokFinance)
-                        .header("Idempotency-Key", "fin-corr-1")
+                        .header("Idempotency-Key", "fin-corr-" + UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"correctionType\":\"AMOUNT_ADJUSTMENT_DOWN\",\"correctionDeltaPaise\":30000,\"reason\":\"Double entered ₹300\"}"))
                 .andExpect(status().isCreated())

@@ -104,33 +104,33 @@ test.describe('Milestone 9B Refunds, Cancellations & Reconciliation E2E (Scenari
     });
     const groundId = groundRes.data.id as string;
 
-    const hoursPayload = [];
-    for (let d = 1; d <= 7; d++) {
-      hoursPayload.push({
-        dayOfWeek: d,
-        openTime: '06:00:00',
-        closeTime: '22:00:00',
-        isClosed: false,
-      });
-    }
-    await apiJson(`/api/v1/venues/${venueId}/hours`, {
-      method: 'PUT',
-      token: ownerToken,
-      body: { hours: hoursPayload },
-    });
-    await apiJson(`/api/v1/grounds/${groundId}/pricing-rules`, {
+    const hoursRes = await apiJson(`/api/v1/venues/${venueId}/operating-hours`, {
       method: 'POST',
       token: ownerToken,
       body: {
-        sportId: footballId,
-        ruleName: 'Flat 1000',
-        ruleType: 'REGULAR',
-        startTime: '06:00:00',
-        endTime: '22:00:00',
-        pricePaise: 100000,
-        priority: 1,
+        schedule: [1, 2, 3, 4, 5, 6, 7].map((d) => ({
+          dayOfWeek: d,
+          openTime: '06:00',
+          closeTime: '22:00',
+          closed: false,
+        })),
       },
     });
+    expect(hoursRes.ok, `operating-hours failed: ${JSON.stringify(hoursRes.data)}`).toBeTruthy();
+
+    const priceRes = await apiJson(`/api/v1/grounds/${groundId}/pricing-rules`, {
+      method: 'POST',
+      token: ownerToken,
+      body: {
+        ruleName: 'Flat 1000',
+        ruleType: 'REGULAR',
+        startTime: '06:00',
+        endTime: '22:00',
+        pricePaise: 100000,
+        priority: 0,
+      },
+    });
+    expect(priceRes.ok, `pricing-rules failed: ${JSON.stringify(priceRes.data)}`).toBeTruthy();
 
     // ── Scenario 1 & 2: Paid booking >= 48h -> Cancellation Preview -> Simulated Refund PROCESSED -> Slot Released ──
     const hold1 = (
@@ -158,7 +158,7 @@ test.describe('Milestone 9B Refunds, Cancellations & Reconciliation E2E (Scenari
     await page.getByTestId('confirm-cancel-booking-btn').click();
     await expect(page.getByTestId('refund-status-timeline')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('refund-status-timeline')).toContainText('PROCESSED');
-    await expect(page.getByTestId('refund-status-timeline')).toContainText('SIMULATED_DEV');
+    await expect(page.getByTestId('refund-status-timeline')).toContainText(/Simulated Dev Gateway|SIMULATED_DEV/i);
 
     // Verify slot is freed for rebooking!
     const rebook1 = await apiJson('/api/v1/bookings/holds', {

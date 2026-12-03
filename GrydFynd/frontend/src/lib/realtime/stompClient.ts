@@ -1,8 +1,8 @@
 import { Client, IFrame } from '@stomp/stompjs';
-import { getAccessToken } from '@/lib/api/client';
+import { getAccessToken, getApiBaseUrl } from '@/lib/api/client';
 
 export function resolveWebSocketUrl(): string {
-  const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080';
+  const apiBase = getApiBaseUrl();
   const normalized = apiBase.replace(/\/+$/, '');
   const wsBase = normalized
     .replace(/^https:\/\//i, 'wss://')

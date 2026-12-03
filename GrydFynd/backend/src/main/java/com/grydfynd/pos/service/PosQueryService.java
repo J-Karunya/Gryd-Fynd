@@ -436,7 +436,7 @@ public class PosQueryService {
             dto.setOutstandingPaise(outstanding);
             dto.setCurrency(rs.getString("currency"));
             dto.setPaymentStatus(BookingPaymentStatus.derive(price, collected).name());
-            dto.setCancellable(ctx.canCancelBookings() && collected == 0
+            dto.setCancellable(ctx.canCancelBookings()
                     && ("HELD".equals(resStatus) || "CONFIRMED".equals(resStatus)));
             dto.setCanRecordPayment(ctx.canCollectOfflinePayments()
                     && "CONFIRMED".equals(resStatus) && outstanding > 0);
@@ -532,7 +532,7 @@ public class PosQueryService {
         dto.setCurrency(booking.getCurrency());
         dto.setPaymentStatus(BookingPaymentStatus.derive(price, collected).name());
         dto.setPayments(paymentDtos);
-        dto.setCancellable(ctx.canCancelBookings() && collected == 0
+        dto.setCancellable(ctx.canCancelBookings()
                 && (res.getReservationStatus() == ReservationStatus.HELD
                         || res.getReservationStatus() == ReservationStatus.CONFIRMED));
         dto.setCanRecordPayment(ctx.canCollectOfflinePayments()

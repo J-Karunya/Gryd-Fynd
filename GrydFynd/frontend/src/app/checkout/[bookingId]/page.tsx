@@ -119,16 +119,21 @@ function CheckoutContent() {
     loadAll();
   }, [loadAll]);
 
-  // Automatic status polling while waiting for gateway confirmation or webhook
+  const hasPendingCompensation = Boolean(
+    paymentStatus?.compensations?.some((c) => c.status === 'REQUIRED' || c.status === 'PROCESSING')
+  );
+
+  // Automatic status polling while waiting for gateway confirmation, webhook, or active compensation refund
   useEffect(() => {
     const attemptStatus = paymentStatus?.latestAttempt?.status;
     const shouldPoll =
-      booking?.bookingStatus === 'PAYMENT_PENDING' &&
-      (attemptStatus === 'ORDER_CREATED' ||
-        attemptStatus === 'PENDING' ||
-        attemptStatus === 'AUTHORIZED' ||
-        attemptStatus === 'AMBIGUOUS' ||
-        isPolling);
+      hasPendingCompensation ||
+      (booking?.bookingStatus === 'PAYMENT_PENDING' &&
+        (attemptStatus === 'ORDER_CREATED' ||
+          attemptStatus === 'PENDING' ||
+          attemptStatus === 'AUTHORIZED' ||
+          attemptStatus === 'AMBIGUOUS' ||
+          isPolling));
 
     if (!shouldPoll) {
       if (pollTimerRef.current) {
@@ -148,7 +153,7 @@ function CheckoutContent() {
         pollTimerRef.current = null;
       }
     };
-  }, [booking?.bookingStatus, paymentStatus?.latestAttempt?.status, isPolling, loadAll]);
+  }, [booking?.bookingStatus, paymentStatus?.latestAttempt?.status, hasPendingCompensation, isPolling, loadAll]);
 
   const openRazorpayHostedCheckout = async (order: PaymentOrderResponse) => {
     const loaded = await loadRazorpayCheckoutScript();

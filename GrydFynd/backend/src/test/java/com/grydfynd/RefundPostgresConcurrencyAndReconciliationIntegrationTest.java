@@ -238,10 +238,10 @@ class RefundPostgresConcurrencyAndReconciliationIntegrationTest {
                 comp.getId(),
                 List.of(ReconciliationWorkStatus.PENDING, ReconciliationWorkStatus.PROCESSING)
         ).orElseThrow();
-        work.setNextAttemptAt(Instant.now().minusSeconds(1));
+        work.setNextAttemptAt(Instant.now().minusSeconds(86400));
         workRepository.save(work);
 
-        String gwCompRefundId = "rfnd_late_comp_1";
+        String gwCompRefundId = "rfnd_late_comp_" + UUID.randomUUID().toString().substring(0, 6);
         wireMock.stubFor(WireMock.post(urlEqualTo("/payments/" + gwPay + "/refund"))
                 .willReturn(okJson("{\"id\":\"" + gwCompRefundId + "\",\"payment_id\":\"" + gwPay
                         + "\",\"amount\":100000,\"currency\":\"INR\",\"status\":\"processed\"}")));
@@ -284,7 +284,7 @@ class RefundPostgresConcurrencyAndReconciliationIntegrationTest {
         ReconciliationWork w = workRepository.findByWorkTypeAndResourceIdAndStatusIn(
                 ReconciliationWorkType.REFUND_DISPATCH, pending.getId(), List.of(ReconciliationWorkStatus.PENDING)
         ).orElseThrow();
-        w.setNextAttemptAt(Instant.now().minusSeconds(2));
+        w.setNextAttemptAt(Instant.now().minusSeconds(86400));
         workRepository.save(w);
 
         var batchA = claimService.claimBatch("worker-A", 10);

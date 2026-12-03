@@ -253,7 +253,31 @@ test.describe('Multi-Session Real-Time WebSocket Calendar E2E', () => {
     await expect(ownerPage.locator('button', { hasText: `Booking ${bookingRef}` })).toBeVisible();
     await expect(mgrPage.locator('button', { hasText: `Booking ${bookingRef}` })).toBeVisible();
 
-    await apiJson(`/api/v1/bookings/${bookingId}/confirm`, { method: 'POST', token: custToken });
+    const ordRes = await apiJson('/api/v1/payments/orders', {
+      method: 'POST',
+      token: custToken,
+      headers: { 'Idempotency-Key': `e2e-ord-${sfx}` },
+      body: { bookingId },
+    });
+    expect(ordRes.ok).toBeTruthy();
+    const simRes = await apiJson('/api/v1/payments/simulated/complete', {
+      method: 'POST',
+      token: custToken,
+      body: { bookingId, attemptId: ordRes.data.attemptId, outcome: 'CAPTURED' },
+    });
+    expect(simRes.ok).toBeTruthy();
+    const verifyRes = await apiJson('/api/v1/payments/verify', {
+      method: 'POST',
+      token: custToken,
+      body: {
+        bookingId,
+        attemptId: ordRes.data.attemptId,
+        gatewayOrderId: simRes.data.gatewayOrderId,
+        gatewayPaymentId: simRes.data.gatewayPaymentId,
+        gatewaySignature: simRes.data.gatewaySignature,
+      },
+    });
+    expect(verifyRes.ok).toBeTruthy();
     await expect(ownerPage.locator('button', { hasText: `Booking ${bookingRef}` })).toContainText('Confirmed');
     await expect(mgrPage.locator('button', { hasText: `Booking ${bookingRef}` })).toContainText('Confirmed');
 
