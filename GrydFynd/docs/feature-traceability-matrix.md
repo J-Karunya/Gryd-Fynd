@@ -103,11 +103,11 @@
 | Razorpay webhook (idempotent) + HMAC-SHA256 | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M9A | `WebhookController`, `WebhookProcessingService`, `HmacSignatureVerifier`, `V9` (`webhook_events`) | Exact raw-body HMAC verification, PII minimization, inbox dedup, out-of-order protection & retry recovery | Done (M9A); live webhook needs keys |
 | Cash & manual offline UPI recording by staff | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M8 | `V8` (`payment_records`), `OfflinePaymentService`, `PosWorkspace.tsx`, `BookingReceipt.tsx` | `STAFF_RECORDED` entries preserved compatibly alongside `GATEWAY_VERIFIED` (`V9`) | Done (M8) |
 | Refund calculation & Razorpay refund API | P0 | MVP | `IMPLEMENTED AND VERIFIED (SIMULATED / WIREMOCK)` | M9A / M9B | `V10` (`refunds`, `cancellation_policies`), `RefundOrchestrationService`, `RazorpayPaymentGateway`, `OfflineRefundService`, `/owner/refunds` | Full policy preview, online/Calendar/POS paid cancellation refunds, WireMock/simulated refund execution & webhooks; live Razorpay sandbox **BLOCKED — CREDENTIALS REQUIRED** | Done (M9B; live keys needed) |
-| Platform commission, settlement & 18% GST calculation | P0 | MVP | `PARTIALLY IMPLEMENTED` | M9A / M9C | `V9` (`tenant_billing_configs`) | Commercial config foundation seeded (`tax_enabled = false`); ledger, commission snapshots & settlements in M9C | M9C |
+| Platform commission, settlement & 18% GST calculation | P0 | MVP | `IMPLEMENTED (COMMISSION & ACCRUALS LIVE; GST/PAYOUT GATED BY FLAG)` | M9A / M9C | `V9`, `V12` (`commission_policies`, `commission_snapshots`, `settlement_accruals`, `settlement_batches`), `CommissionCalculationService`, `SettlementBatchService` | Ledger commission & settlement accruals complete; `production-commission-enabled=false`, `tax-invoicing-enabled=false`, `payout-execution-enabled=false` | M9C done; M9D payout/GST |
 | Payment reconciliation & orphaned payment recovery | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M9A / M9B | `V10` (`reconciliation_work_items`, `reconciliation_cases`), `ReconciliationWorker`, `PaymentRecoveryScheduler`, `/admin/finance/reconciliation`, `/actuator/info` | Lease-based `FOR UPDATE SKIP LOCKED` recovery queue, compensation auto-refunds, webhook dead-letter escalation, and operator console live | Done (M9B) |
 | Duplicate payment prevention (idempotency) | P0 | MVP | `IMPLEMENTED AND VERIFIED` | M5 / M9A | `idempotency_records` (`V5`), `payment_attempts` & `webhook_events` (`V9`) | Unique idempotency keys, `(gateway_name, gateway_payment_id)` uniqueness & `DUPLICATE_CAPTURE` compensation | Done (M9A) |
 | Split payment across team members | P2 | Phase 2 | `INTENTIONALLY DEFERRED` | — | — | Post-MVP | M13+ |
-| Payment history per booking & owner dashboard | P0/P1 | MVP | `NOT IMPLEMENTED` | — | — | — | M9 |
+| Payment history per booking & owner dashboard | P0/P1 | MVP | `IMPLEMENTED AND VERIFIED` | M9A / M9B / M9C | `/bookings/[bookingId]`, `/checkout/[bookingId]`, `/owner/finance/summary`, `/owner/finance/settlements`, `OwnerFinancialBalanceService`, `TenantFinanceController` | Online/offline payment history, refunds, balance summary, settlement batches & receipts | Done (M9C) |
 
 ---
 
@@ -115,10 +115,10 @@
 
 | Feature | Priority | PLAN.md Phase | Status | Dev Milestone | Evidence & Files | Deviation / Notes | Proposed Milestone |
 |---|---|---|---|---|---|---|---|
-| Auto GST invoice, sequential numbering, receipts, credit notes | P0 | MVP | `NOT IMPLEMENTED` | — | — | — | M9 |
-| Async PDF generation (iText/PDFBox) & email delivery | P0 | MVP | `NOT IMPLEMENTED` | — | — | — | M9 |
+| Auto GST invoice, sequential numbering, receipts, credit notes | P0 | MVP | `IMPLEMENTED (RECEIPTS & STATEMENTS LIVE; GST GATED BY FLAG)` | M9C | `V13` (`financial_documents`, `financial_document_sequences`), `DocumentNumberService`, `DocumentGenerationService` | Non-tax sequential receipts (`PAYMENT_RECEIPT`, `REFUND_RECEIPT`, `SETTLEMENT_STATEMENT`); GST `TAX_INVOICE`/`CREDIT_NOTE` gated off (`tax-invoicing-enabled=false`) | M9C done; M9D GST toggle |
+| Async PDF generation (iText/PDFBox) & email delivery | P0 | MVP | `PARTIALLY IMPLEMENTED` | M9C | `DocumentGenerationWorker`, `PdfGenerationService` (Apache PDFBox 3.0.3), `LocalDocumentStorageService` | `AFTER_COMMIT` async PDFBox generation + retry preserving document number; email delivery deferred to M11 | M9C PDF done; M11 email |
 | WhatsApp PDF sharing | P1 | Phase 2 | `INTENTIONALLY DEFERRED` | — | — | Post-MVP | M11 / Phase 2 |
-| Invoice download, duplicate prevention, audit trail, reports | P0/P1 | MVP | `NOT IMPLEMENTED` | — | — | — | M9 |
+| Invoice download, duplicate prevention, audit trail, reports | P0/P1 | MVP | `IMPLEMENTED AND VERIFIED` | M9C | `BookingDocumentController`, `TenantFinanceController`, `FinancialAdminController`, `BookingDocumentsPanel`, `/owner/finance/documents`, `/admin/finance/trial-balance` | IDOR-protected Bearer PDF downloads, idempotent document jobs, trial balance & ledger explorer | Done (M9C) |
 
 ---
 
@@ -156,8 +156,8 @@
 
 | Feature | Priority | PLAN.md Phase | Status | Dev Milestone | Evidence & Files | Proposed Milestone |
 |---|---|---|---|---|---|---|
-| Owner & venue verification (KYC), customer mgmt, commission, settlements, disputes | P0 | MVP | `NOT IMPLEMENTED` | — | `/admin/dashboard` is a static placeholder page (`M2`) | M12 |
-| Integration health, audit log viewer, system health dashboard | P0/P1 | MVP | `PARTIALLY IMPLEMENTED` | M1, M5 | `/actuator/health` & `/api/v1/health` exist; UI/log viewer missing | M12 |
+| Owner & venue verification (KYC), customer mgmt, commission, settlements, disputes | P0 | MVP | `PARTIALLY IMPLEMENTED` | M2, M9C | `/admin/dashboard` (`M2`), `/admin/finance/*`, `FinancialAdminController`, `SettlementBatchService` | Platform finance ledger, trial balance, commission & settlement batch governance live (`M9C`); KYC & payout disbursement pending `M9D`/`M12` | M9C done; M9D/M12 |
+| Integration health, audit log viewer, system health dashboard | P0/P1 | MVP | `PARTIALLY IMPLEMENTED` | M1, M5, M9B, M9C | `/actuator/health`, `/actuator/info` (`reconciliation`, `financialLedger`), `/admin/finance/reconciliation`, `/admin/finance/posting-review` | Reconciliation & accounting integrity dashboards live (`M9B`/`M9C`); general audit log viewer in `M12` | M12 |
 
 ---
 

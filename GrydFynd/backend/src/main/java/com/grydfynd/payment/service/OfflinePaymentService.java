@@ -13,6 +13,7 @@ import com.grydfynd.booking.service.IdempotencyService;
 import com.grydfynd.calendar.realtime.CalendarChangeType;
 import com.grydfynd.calendar.realtime.CalendarChangedEvent;
 import com.grydfynd.common.exception.ResourceNotFoundException;
+import com.grydfynd.financial.posting.FinancialPostingService;
 import com.grydfynd.inventory.entity.InventoryReservation;
 import com.grydfynd.inventory.enums.ReservationStatus;
 import com.grydfynd.inventory.repository.InventoryReservationRepository;
@@ -50,6 +51,7 @@ public class OfflinePaymentService {
     private final IdempotencyService idempotencyService;
     private final IdempotencyRecordRepository idempotencyRecordRepository;
     private final TenantAccessService tenantAccessService;
+    private final FinancialPostingService financialPostingService;
     private final ApplicationEventPublisher eventPublisher;
 
     public OfflinePaymentService(
@@ -60,6 +62,7 @@ public class OfflinePaymentService {
             IdempotencyService idempotencyService,
             IdempotencyRecordRepository idempotencyRecordRepository,
             TenantAccessService tenantAccessService,
+            FinancialPostingService financialPostingService,
             ApplicationEventPublisher eventPublisher) {
         this.paymentRecordRepository = paymentRecordRepository;
         this.bookingDetailsRepository = bookingDetailsRepository;
@@ -68,6 +71,7 @@ public class OfflinePaymentService {
         this.idempotencyService = idempotencyService;
         this.idempotencyRecordRepository = idempotencyRecordRepository;
         this.tenantAccessService = tenantAccessService;
+        this.financialPostingService = financialPostingService;
         this.eventPublisher = eventPublisher;
     }
 
@@ -93,6 +97,7 @@ public class OfflinePaymentService {
         PaymentRecord saved = paymentRecordRepository.save(record);
 
         recordPaymentAudit(booking.getReservation(), actorUser, method, amountPaise, saved.getId(), idempotencyKey);
+        financialPostingService.enqueueForCapturedPayment(saved, false);
         return saved;
     }
 
@@ -167,6 +172,7 @@ public class OfflinePaymentService {
         PaymentRecord saved = paymentRecordRepository.save(record);
 
         recordPaymentAudit(lockedReservation, ctx.user(), request.getMethod(), amountPaise, saved.getId(), idempotencyKey);
+        financialPostingService.enqueueForCapturedPayment(saved, false);
 
         IdempotencyRecord idem = new IdempotencyRecord();
         idem.setUser(ctx.user());

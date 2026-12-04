@@ -9,6 +9,7 @@ import com.grydfynd.booking.repository.ReservationAuditEventRepository;
 import com.grydfynd.calendar.realtime.CalendarChangeType;
 import com.grydfynd.calendar.realtime.CalendarChangedEvent;
 import com.grydfynd.common.exception.ResourceNotFoundException;
+import com.grydfynd.financial.posting.FinancialPostingService;
 import com.grydfynd.inventory.entity.InventoryReservation;
 import com.grydfynd.inventory.enums.ReservationStatus;
 import com.grydfynd.inventory.repository.InventoryReservationRepository;
@@ -64,6 +65,7 @@ public class PaymentOrchestrationService {
     private final ReservationAuditEventRepository auditRepository;
     private final PaymentGatewayRegistry gatewayRegistry;
     private final ReconciliationQueueService reconciliationQueueService;
+    private final FinancialPostingService financialPostingService;
     private final ApplicationEventPublisher eventPublisher;
 
     public PaymentOrchestrationService(
@@ -77,6 +79,7 @@ public class PaymentOrchestrationService {
             ReservationAuditEventRepository auditRepository,
             PaymentGatewayRegistry gatewayRegistry,
             ReconciliationQueueService reconciliationQueueService,
+            FinancialPostingService financialPostingService,
             ApplicationEventPublisher eventPublisher) {
         this.reservationRepository = reservationRepository;
         this.bookingDetailsRepository = bookingDetailsRepository;
@@ -88,6 +91,7 @@ public class PaymentOrchestrationService {
         this.auditRepository = auditRepository;
         this.gatewayRegistry = gatewayRegistry;
         this.reconciliationQueueService = reconciliationQueueService;
+        this.financialPostingService = financialPostingService;
         this.eventPublisher = eventPublisher;
     }
 
@@ -258,6 +262,7 @@ public class PaymentOrchestrationService {
             booking.setPaymentOutcome(BookingPaymentOutcome.CONFLICT_REFUND_REQUIRED);
             booking.setUpdatedAt(now);
             bookingDetailsRepository.save(booking);
+            financialPostingService.enqueueForCapturedPayment(savedPayment, true);
 
             log.warn("Late capture compensation required [bookingId={}, reservationStatus={}, paymentId={}]",
                     booking.getId(), reservation.getReservationStatus(), savedPayment.getId());
@@ -290,6 +295,7 @@ public class PaymentOrchestrationService {
             booking.setPaymentOutcome(BookingPaymentOutcome.CONFLICT_REFUND_REQUIRED);
             booking.setUpdatedAt(now);
             bookingDetailsRepository.save(booking);
+            financialPostingService.enqueueForCapturedPayment(savedPayment, true);
 
             recordAudit(reservation, currentStatus.name(), currentStatus.name(),
                     actorUserId, actorType,
@@ -319,6 +325,7 @@ public class PaymentOrchestrationService {
         booking.setPaymentOutcome(BookingPaymentOutcome.CAPTURED);
         booking.setUpdatedAt(now);
         bookingDetailsRepository.save(booking);
+        financialPostingService.enqueueForCapturedPayment(savedPayment, false);
 
         recordAudit(reservation, currentStatus.name(), reservation.getReservationStatus().name(),
                 actorUserId, actorType,

@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import Header from '@/components/ui/Header';
 import Footer from '@/components/ui/Footer';
+import { FinanceSubNav } from '@/components/finance/FinanceSubNav';
 import {
   acknowledgeReconciliationCase,
   fetchReconciliationCases,
@@ -99,6 +100,7 @@ function FinanceReconciliationContent() {
     <div className="min-h-screen flex flex-col bg-gray-50">
       <Header />
       <main className="flex-grow max-w-6xl w-full mx-auto px-4 py-8 space-y-6">
+        <FinanceSubNav />
         <div className="flex flex-col md:flex-row md:items-center md:justify-between border-b border-gray-200 pb-5 gap-4">
           <div>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800">

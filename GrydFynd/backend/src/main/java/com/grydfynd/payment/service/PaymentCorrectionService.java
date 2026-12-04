@@ -3,6 +3,7 @@ package com.grydfynd.payment.service;
 import com.grydfynd.booking.entity.BookingDetails;
 import com.grydfynd.booking.repository.BookingDetailsRepository;
 import com.grydfynd.common.exception.ResourceNotFoundException;
+import com.grydfynd.financial.posting.FinancialPostingService;
 import com.grydfynd.inventory.repository.InventoryReservationRepository;
 import com.grydfynd.payment.entity.PaymentCorrection;
 import com.grydfynd.payment.entity.PaymentRecord;
@@ -31,6 +32,7 @@ public class PaymentCorrectionService {
     private final PaymentRecordRepository paymentRecordRepository;
     private final PaymentCorrectionRepository correctionRepository;
     private final RefundEligibilityService eligibilityService;
+    private final FinancialPostingService financialPostingService;
 
     public PaymentCorrectionService(
             TenantAccessService tenantAccessService,
@@ -38,13 +40,15 @@ public class PaymentCorrectionService {
             BookingDetailsRepository bookingDetailsRepository,
             PaymentRecordRepository paymentRecordRepository,
             PaymentCorrectionRepository correctionRepository,
-            RefundEligibilityService eligibilityService) {
+            RefundEligibilityService eligibilityService,
+            FinancialPostingService financialPostingService) {
         this.tenantAccessService = tenantAccessService;
         this.reservationRepository = reservationRepository;
         this.bookingDetailsRepository = bookingDetailsRepository;
         this.paymentRecordRepository = paymentRecordRepository;
         this.correctionRepository = correctionRepository;
         this.eligibilityService = eligibilityService;
+        this.financialPostingService = financialPostingService;
     }
 
     @Transactional
@@ -118,6 +122,8 @@ public class PaymentCorrectionService {
         correction.setCorrectedByUser(ctx.user());
         correction.setIdempotencyKey(cleanKey);
 
-        return correctionRepository.save(correction);
+        PaymentCorrection saved = correctionRepository.save(correction);
+        financialPostingService.enqueueForPaymentCorrection(saved);
+        return saved;
     }
 }

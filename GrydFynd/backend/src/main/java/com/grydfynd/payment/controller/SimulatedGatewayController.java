@@ -8,6 +8,7 @@ import com.grydfynd.booking.enums.ActorType;
 import com.grydfynd.booking.repository.BookingDetailsRepository;
 import com.grydfynd.booking.repository.ReservationAuditEventRepository;
 import com.grydfynd.common.exception.ResourceNotFoundException;
+import com.grydfynd.financial.documents.DocumentGenerationWorker;
 import com.grydfynd.inventory.entity.InventoryReservation;
 import com.grydfynd.inventory.enums.ReservationStatus;
 import com.grydfynd.inventory.repository.InventoryReservationRepository;
@@ -60,6 +61,7 @@ public class SimulatedGatewayController {
     private final RefundRepository refundRepository;
     private final PaymentOrchestrationService orchestrationService;
     private final WebhookProcessingService webhookProcessingService;
+    private final DocumentGenerationWorker documentGenerationWorker;
     private final ObjectMapper objectMapper;
     private final Environment environment;
 
@@ -72,6 +74,7 @@ public class SimulatedGatewayController {
             RefundRepository refundRepository,
             PaymentOrchestrationService orchestrationService,
             WebhookProcessingService webhookProcessingService,
+            DocumentGenerationWorker documentGenerationWorker,
             ObjectMapper objectMapper,
             Environment environment) {
         this.gatewayRegistry = gatewayRegistry;
@@ -82,6 +85,7 @@ public class SimulatedGatewayController {
         this.refundRepository = refundRepository;
         this.orchestrationService = orchestrationService;
         this.webhookProcessingService = webhookProcessingService;
+        this.documentGenerationWorker = documentGenerationWorker;
         this.objectMapper = objectMapper;
         this.environment = environment;
     }
@@ -268,6 +272,13 @@ public class SimulatedGatewayController {
         GatewayRefundStatus mode = GatewayRefundStatus.valueOf(request.nextStatus().trim().toUpperCase());
         sim.setNextSimulatedRefundOutcome(mode);
         return ResponseEntity.ok(Map.of("nextSimulatedRefundStatus", mode.name()));
+    }
+
+    @PostMapping("/test-fail-next-doc")
+    public ResponseEntity<Map<String, String>> failNextDocumentGenerationOnce() {
+        requireSimGateway();
+        documentGenerationWorker.simulateNextFailureOnce();
+        return ResponseEntity.ok(Map.of("nextDocFailureSimulated", "true"));
     }
 
     @PostMapping("/test-refund-webhook/{refundId}")

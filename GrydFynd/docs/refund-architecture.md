@@ -16,3 +16,5 @@
 - `refunds`: Payment-record-linked refund execution rows with unique constraints on `(gateway_provider, gateway_refund_id)`, `(payment_record_id, idempotency_key)`, and active `compensation_id` (`WHERE compensation_id IS NOT NULL AND refund_status <> 'FAILED'`).
 - `refund_audit_events`: Immutable transition audit log for every refund state transition.
 - `reconciliation_work` & `reconciliation_cases`: Lease-backed worker queue (`FOR UPDATE SKIP LOCKED`) and manual finance exception case management.
+
+> **Milestone 9C Accounting Integration:** Processed refunds (`RefundStateService`) and immutable payment corrections (`PaymentCorrectionService`) atomically enqueue durable `financial_posting_events` to post `REFUND_SETTLEMENT`, `COMPENSATION_REFUND`, proportional `COMMISSION_REVERSAL`, and `PAYMENT_CORRECTION_ADJUSTMENT` ledger transactions, deduct from eligible `settlement_accruals`, and generate sequential `REFUND_RECEIPT` PDFs cleanly after terminal `PROCESSED` state. See [financial-ledger.md](financial-ledger.md) and [accounting-posting-rules.md](accounting-posting-rules.md).

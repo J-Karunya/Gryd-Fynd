@@ -21,4 +21,9 @@ public interface PaymentCorrectionRepository extends JpaRepository<PaymentCorrec
 
     @Query("SELECT COALESCE(SUM(c.correctionDeltaPaise), 0) FROM PaymentCorrection c WHERE c.paymentRecord.id = :paymentRecordId")
     int sumCorrectionDeltaByPaymentRecordId(@Param("paymentRecordId") UUID paymentRecordId);
+
+    @Query("SELECT COALESCE(SUM(c.correctionDeltaPaise), 0) FROM PaymentCorrection c WHERE c.paymentRecord.id = :paymentRecordId")
+    long sumCorrectionsByPaymentRecordId(@Param("paymentRecordId") UUID paymentRecordId);
+
+    List<PaymentCorrection> findAllByTenantId(UUID tenantId);
 }

@@ -8,6 +8,7 @@ import { HoldCountdown } from '@/components/booking/HoldCountdown';
 import { BookingStatusBadge } from '@/components/booking/BookingStatusBadge';
 import { CancellationDialog, type CancellationConfirmPayload } from '@/components/booking/CancellationDialog';
 import { RefundStatusTimeline } from '@/components/booking/RefundStatusTimeline';
+import { BookingDocumentsPanel } from '@/components/booking/BookingDocumentsPanel';
 import { fetchBookingDetail, cancelBooking } from '@/lib/api/bookings';
 import { fetchBookingPaymentStatus } from '@/lib/api/payments';
 import type { BookingResponse } from '@/types/booking';
@@ -133,6 +134,11 @@ function BookingDetailContent() {
                 {paymentStatus?.refunds && paymentStatus.refunds.length > 0 && (
                   <RefundStatusTimeline refunds={paymentStatus.refunds} />
                 )}
+
+                <BookingDocumentsPanel
+                  bookingId={booking.bookingId}
+                  refreshKey={`${booking.bookingStatus}:${paymentStatus?.paidPaise ?? 0}:${paymentStatus?.refunds?.length ?? 0}`}
+                />
 
                 {booking.cancellable && (
                   <button

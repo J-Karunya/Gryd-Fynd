@@ -2,6 +2,7 @@ package com.grydfynd.payment.service;
 
 import com.grydfynd.auth.entity.User;
 import com.grydfynd.booking.enums.ActorType;
+import com.grydfynd.financial.posting.FinancialPostingService;
 import com.grydfynd.payment.entity.PaymentCompensation;
 import com.grydfynd.payment.entity.Refund;
 import com.grydfynd.payment.entity.RefundAuditEvent;
@@ -51,14 +52,17 @@ public class RefundStateService {
     private final RefundRepository refundRepository;
     private final RefundAuditEventRepository auditEventRepository;
     private final PaymentCompensationRepository compensationRepository;
+    private final FinancialPostingService financialPostingService;
 
     public RefundStateService(
             RefundRepository refundRepository,
             RefundAuditEventRepository auditEventRepository,
-            PaymentCompensationRepository compensationRepository) {
+            PaymentCompensationRepository compensationRepository,
+            FinancialPostingService financialPostingService) {
         this.refundRepository = refundRepository;
         this.auditEventRepository = auditEventRepository;
         this.compensationRepository = compensationRepository;
+        this.financialPostingService = financialPostingService;
     }
 
     public boolean canTransition(RefundStatus from, RefundStatus to) {
@@ -79,6 +83,7 @@ public class RefundStateService {
         recordAudit(savedRefund, null, savedRefund.getRefundStatus(), actorType, actorUser, reason, correlationId);
         if (savedRefund.getRefundStatus() == RefundStatus.PROCESSED) {
             resolveLinkedCompensationIfPresent(savedRefund, "Offline/instant refund recorded as PROCESSED");
+            financialPostingService.enqueueForProcessedRefund(savedRefund);
         }
         return savedRefund;
     }
@@ -136,6 +141,7 @@ public class RefundStateService {
 
         if (targetStatus == RefundStatus.PROCESSED) {
             resolveLinkedCompensationIfPresent(saved, "Linked refund " + saved.getRefundReference() + " completed at gateway");
+            financialPostingService.enqueueForProcessedRefund(saved);
         }
 
         return saved;

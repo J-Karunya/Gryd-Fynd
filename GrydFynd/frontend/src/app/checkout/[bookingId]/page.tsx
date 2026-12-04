@@ -8,6 +8,7 @@ import { HoldCountdown } from '@/components/booking/HoldCountdown';
 import { BookingStatusBadge } from '@/components/booking/BookingStatusBadge';
 import { CancellationDialog, type CancellationConfirmPayload } from '@/components/booking/CancellationDialog';
 import { RefundStatusTimeline } from '@/components/booking/RefundStatusTimeline';
+import { BookingDocumentsPanel } from '@/components/booking/BookingDocumentsPanel';
 import { fetchBookingDetail, cancelBooking } from '@/lib/api/bookings';
 import {
   fetchBookingPaymentStatus,
@@ -688,6 +689,11 @@ function CheckoutContent() {
                     </div>
                   </div>
                 )}
+
+                <BookingDocumentsPanel
+                  bookingId={booking.bookingId}
+                  refreshKey={`${booking.bookingStatus}:${paymentStatus?.paidPaise ?? 0}:${paymentStatus?.refunds?.length ?? 0}`}
+                />
               </div>
             ) : (
               <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">

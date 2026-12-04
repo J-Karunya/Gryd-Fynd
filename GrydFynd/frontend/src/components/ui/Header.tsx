@@ -70,9 +70,17 @@ export default function Header() {
               </>
             )}
             {(isStrictOwner || isFinance || isAdmin) && (
-              <Link href="/admin/finance/reconciliation" className="text-sm font-medium text-indigo-600 hover:text-indigo-700 transition-colors">
-                Reconciliation
-              </Link>
+              <>
+                <Link href="/owner/finance/summary" className="text-sm font-medium text-emerald-700 hover:text-emerald-800 transition-colors">
+                  Finance
+                </Link>
+                <Link href="/admin/finance/trial-balance" className="text-sm font-medium text-indigo-600 hover:text-indigo-700 transition-colors">
+                  Ledger & Trial Balance
+                </Link>
+                <Link href="/admin/finance/reconciliation" className="text-sm font-medium text-indigo-600 hover:text-indigo-700 transition-colors">
+                  Reconciliation
+                </Link>
+              </>
             )}
             {isFinance && !isOwner && (
               <Link href="/owner/refunds" className="text-sm font-medium text-gray-600 hover:text-brand-600 transition-colors">

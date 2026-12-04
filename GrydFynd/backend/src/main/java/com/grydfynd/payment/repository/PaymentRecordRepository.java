@@ -77,4 +77,13 @@ public interface PaymentRecordRepository extends JpaRepository<PaymentRecord, UU
         @Param("from") Instant from,
         @Param("to") Instant to
     );
+
+    @Query("""
+        SELECT p FROM PaymentRecord p
+        JOIN FETCH p.booking b
+        JOIN FETCH p.tenant t
+        WHERE t.id = :tenantId
+        ORDER BY p.createdAt DESC
+        """)
+    List<PaymentRecord> findAllByTenantIdWithBooking(@Param("tenantId") UUID tenantId);
 }

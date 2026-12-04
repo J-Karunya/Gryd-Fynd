@@ -102,6 +102,19 @@ grydfynd:
   calendar:
     max-range-days: ${CALENDAR_MAX_RANGE_DAYS:31}
     max-grounds: ${CALENDAR_MAX_GROUNDS:50}
+  financial:
+    production-commission-enabled: ${FIN_PRODUCTION_COMMISSION_ENABLED:false}
+    tax-invoicing-enabled: ${FIN_TAX_INVOICING_ENABLED:false}
+    payout-execution-enabled: ${FIN_PAYOUT_EXECUTION_ENABLED:false}
+    default-test-commission-bps: ${FIN_DEFAULT_TEST_COMMISSION_BPS:300}
+    document-storage-dir: ${FIN_DOCUMENT_STORAGE_DIR:./data/financial-documents}
+    posting-batch-size: ${FIN_POSTING_BATCH_SIZE:25}
+    posting-lease-seconds: ${FIN_POSTING_LEASE_SECONDS:60}
+    posting-max-attempts: ${FIN_POSTING_MAX_ATTEMPTS:10}
+    document-batch-size: ${FIN_DOCUMENT_BATCH_SIZE:20}
+    document-lease-seconds: ${FIN_DOCUMENT_LEASE_SECONDS:60}
+    document-max-attempts: ${FIN_DOCUMENT_MAX_ATTEMPTS:5}
+    worker-interval-ms: ${FIN_WORKER_INTERVAL_MS:30000}
   websocket:
     heartbeat-ms: ${WS_HEARTBEAT_MS:10000}
     max-total-sessions: ${WS_MAX_TOTAL_SESSIONS:1000}
