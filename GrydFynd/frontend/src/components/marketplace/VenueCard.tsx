@@ -1,7 +1,6 @@
 'use client';
 
-import React from 'react';
-import Image from 'next/image';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { VenueSummaryDto } from '@/lib/api/discovery';
 
@@ -16,6 +15,12 @@ function formatDistance(meters: number | null): string {
 }
 
 export default function VenueCard({ venue }: VenueCardProps) {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [venue.coverImageUrl]);
+
   return (
     <Link
       href={`/venues/${venue.venueId}`}
@@ -23,10 +28,11 @@ export default function VenueCard({ venue }: VenueCardProps) {
     >
       {/* Cover Image */}
       <div className="relative h-48 bg-gradient-to-br from-brand-100 to-brand-200 overflow-hidden">
-        {venue.coverImageUrl ? (
+        {venue.coverImageUrl && !imgError ? (
           <img
             src={venue.coverImageUrl}
             alt={venue.venueName}
+            onError={() => setImgError(true)}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
         ) : (

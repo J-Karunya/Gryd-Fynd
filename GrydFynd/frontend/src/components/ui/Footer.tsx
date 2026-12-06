@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 /**
  * GrydFynd Footer
  */
@@ -18,10 +20,10 @@ export default function Footer() {
 
           {/* Links */}
           <div className="flex items-center gap-6 text-sm text-gray-500">
-            <a href="#" className="hover:text-gray-900 transition-colors">About</a>
-            <a href="#" className="hover:text-gray-900 transition-colors">Terms</a>
-            <a href="#" className="hover:text-gray-900 transition-colors">Privacy</a>
-            <a href="#" className="hover:text-gray-900 transition-colors">Contact</a>
+            <Link href="/search" className="hover:text-gray-900 transition-colors">Find Venues</Link>
+            <Link href="/bookings" className="hover:text-gray-900 transition-colors">My Bookings</Link>
+            <Link href="/owner/onboarding" className="hover:text-gray-900 transition-colors">For Turf Owners</Link>
+            <a href="mailto:support@grydfynd.in" className="hover:text-gray-900 transition-colors">Contact</a>
           </div>
 
           {/* Copyright */}

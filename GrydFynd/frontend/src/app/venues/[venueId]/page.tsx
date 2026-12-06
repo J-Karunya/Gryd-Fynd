@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import {
   fetchPublicVenue,
@@ -37,6 +38,11 @@ export default function VenueDetailPage() {
   const [availability, setAvailability] = useState<GroundAvailabilityResponse | null>(null);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotsError, setSlotsError] = useState('');
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [venue?.coverImageUrl]);
 
   useEffect(() => {
     if (!venueId) return;
@@ -110,8 +116,13 @@ export default function VenueDetailPage() {
       <main className="flex-1 max-w-5xl mx-auto px-4 py-8 w-full">
         {/* Cover image */}
         <div className="relative h-72 rounded-2xl overflow-hidden bg-gradient-to-br from-brand-100 to-brand-200 mb-6">
-          {venue.coverImageUrl ? (
-            <img src={venue.coverImageUrl} alt={venue.venueName} className="w-full h-full object-cover" />
+          {venue.coverImageUrl && !imgError ? (
+            <img
+              src={venue.coverImageUrl}
+              alt={venue.venueName}
+              onError={() => setImgError(true)}
+              className="w-full h-full object-cover"
+            />
           ) : (
             <div className="w-full h-full flex items-center justify-center">
               <span className="text-7xl">🏟️</span>
@@ -192,7 +203,18 @@ export default function VenueDetailPage() {
 
               {!isAuthenticated && (
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-700">
-                  <strong>Sign in</strong> to reserve a slot. Browsing is always free.
+                  <Link
+                    href="/login"
+                    onClick={() => {
+                      if (typeof window !== 'undefined') {
+                        sessionStorage.setItem('returnUrl', `/venues/${venueId}`);
+                      }
+                    }}
+                    className="font-semibold underline hover:text-amber-900"
+                  >
+                    Sign in
+                  </Link>{' '}
+                  to reserve a slot. Browsing is always free.
                 </div>
               )}
 

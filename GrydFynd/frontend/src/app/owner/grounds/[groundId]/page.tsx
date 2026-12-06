@@ -28,9 +28,11 @@ function GroundDetailContent() {
 
   const [actionMessage, setActionMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isSubmittingRule, setIsSubmittingRule] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
+    setLoadError(null);
     const [groundRes, rulesRes] = await Promise.all([
       fetchGround(groundId),
       fetchPricingRules(groundId),
@@ -38,6 +40,10 @@ function GroundDetailContent() {
 
     if (groundRes.ok && groundRes.data) {
       setGround(groundRes.data);
+    } else if (!groundRes.ok) {
+      setLoadError(groundRes.error || 'Failed to load ground details.');
+    } else {
+      setLoadError('Failed to load ground details.');
     }
     if (rulesRes.ok && rulesRes.data) {
       setPricingRules(rulesRes.data);
@@ -119,10 +125,25 @@ function GroundDetailContent() {
     }
   };
 
-  if (isLoading || !ground) {
+  if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <p className="text-sm text-gray-500">Loading ground details...</p>
+      </div>
+    );
+  }
+
+  if (loadError || !ground) {
+    return (
+      <div className="min-h-screen flex flex-col bg-gray-50">
+        <Header />
+        <main className="flex-grow max-w-2xl w-full mx-auto px-4 py-12 text-center space-y-4">
+          <p className="text-sm text-red-600">{loadError || 'Ground not found.'}</p>
+          <Link href="/owner/venues" className="inline-block text-xs font-medium text-brand-600 hover:underline">
+            &larr; Back to Venues
+          </Link>
+        </main>
+        <Footer />
       </div>
     );
   }

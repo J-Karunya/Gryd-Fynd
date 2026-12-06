@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 /**
  * GrydFynd Hero Section
  */
@@ -27,12 +29,12 @@ export default function HeroSection() {
 
           {/* CTAs */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <button className="btn-primary w-full sm:w-auto">
+            <Link href="/search" className="btn-primary w-full sm:w-auto text-center">
               Explore Venues
-            </button>
-            <button className="btn-secondary w-full sm:w-auto">
+            </Link>
+            <Link href="/owner/onboarding" className="btn-secondary w-full sm:w-auto text-center">
               I&apos;m a Venue Owner →
-            </button>
+            </Link>
           </div>
 
           {/* Social proof */}

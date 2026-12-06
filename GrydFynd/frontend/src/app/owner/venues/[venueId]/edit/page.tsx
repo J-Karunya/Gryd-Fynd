@@ -46,6 +46,10 @@ function EditVenueContent() {
         setContactPhone(v.contactPhone || '');
         setContactEmail(v.contactEmail || '');
         setSelectedAmenityIds(v.amenities?.map((a) => a.id) || []);
+      } else if (!vRes.ok) {
+        setError(vRes.error || 'Failed to load venue details.');
+      } else {
+        setError('Failed to load venue details.');
       }
       if (aRes.ok && aRes.data) {
         setAvailableAmenities(aRes.data);
@@ -95,6 +99,21 @@ function EditVenueContent() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <p className="text-sm text-gray-400">Loading venue...</p>
+      </div>
+    );
+  }
+
+  if (!venue) {
+    return (
+      <div className="min-h-screen flex flex-col bg-gray-50">
+        <Header />
+        <main className="flex-grow max-w-2xl w-full mx-auto px-4 py-12 text-center space-y-4">
+          <p className="text-sm text-red-600">{error || 'Venue not found.'}</p>
+          <Link href="/owner/venues" className="inline-block text-xs font-medium text-brand-600 hover:underline">
+            &larr; Back to Venues
+          </Link>
+        </main>
+        <Footer />
       </div>
     );
   }

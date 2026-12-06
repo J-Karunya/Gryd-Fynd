@@ -562,7 +562,25 @@ public class PosQueryService {
         } else {
             List<Venue> tenantVenues = venueRepository.findAllByTenantIdActive(tenantId);
             if (tenantVenues.isEmpty()) {
-                throw new ResourceNotFoundException("No active venues found for tenant: " + tenantId);
+                ZoneId defaultZone = ZoneId.of("Asia/Kolkata");
+                LocalDate fallbackDate = date != null ? date : LocalDate.now(defaultZone);
+                PosDailySummaryResponse empty = new PosDailySummaryResponse();
+                empty.setTenantId(tenantId);
+                empty.setVenueId(null);
+                empty.setVenueName("No active venues yet");
+                empty.setVenueTimezone(defaultZone.getId());
+                empty.setDate(fallbackDate);
+                empty.setFinancialsVisible(ctx.canViewFinancialSummary());
+                if (ctx.canViewFinancialSummary()) {
+                    empty.setScheduledConfirmedBookingValuePaise(0L);
+                    empty.setScheduledOutstandingBalancePaise(0L);
+                    empty.setPaymentsReceivedTodayCashPaise(0L);
+                    empty.setPaymentsReceivedTodayUpiOfflinePaise(0L);
+                    empty.setPaymentsReceivedTodayTotalPaise(0L);
+                    empty.setPaymentBasisDisclaimer(SUMMARY_DISCLAIMER);
+                }
+                empty.setGeneratedAt(Instant.now());
+                return empty;
             }
             venue = tenantVenues.get(0);
         }

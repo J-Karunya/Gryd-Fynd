@@ -198,6 +198,7 @@ function SearchPageContent() {
     <div className="flex flex-col min-h-screen">
       <Header />
       <main className="flex-1 max-w-7xl mx-auto px-4 py-8 w-full">
+        <h1 className="text-2xl font-bold text-gray-900 mb-4">Find Venues</h1>
         <div className="mb-6 flex gap-3">
           <input
             type="text"

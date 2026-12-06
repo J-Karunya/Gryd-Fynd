@@ -47,7 +47,7 @@ function BookingRow({ booking }: { booking: BookingResponse }) {
   );
 }
 
-export default function BookingsPage() {
+function BookingsContent() {
   const [data, setData] = useState<BookingListResponse | null>(null);
   const [page, setPage] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -66,71 +66,77 @@ export default function BookingsPage() {
   }, [page]);
 
   return (
-    <ProtectedRoute>
-      <div className="flex min-h-screen flex-col bg-gray-50">
-        <Header />
-        <main className="flex-1 py-8">
-          <div className="mx-auto max-w-2xl px-4 sm:px-6">
-            <div className="mb-6">
-              <h1 className="text-2xl font-extrabold text-gray-900">My Bookings</h1>
-              {data && (
-                <p className="text-sm text-gray-500 mt-1">{data.totalElements} total booking(s)</p>
-              )}
-            </div>
-
-            {isLoading ? (
-              <div className="space-y-3">
-                {[1, 2, 3].map((i) => (
-                  <div key={i} className="h-24 animate-pulse rounded-xl bg-gray-200" />
-                ))}
-              </div>
-            ) : error ? (
-              <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                {error}
-              </div>
-            ) : !data || data.bookings.length === 0 ? (
-              <div className="rounded-xl border border-gray-200 bg-white p-10 text-center shadow-sm">
-                <p className="text-gray-500 font-medium">No bookings yet.</p>
-                <p className="text-sm text-gray-400 mt-1">
-                  Browse venues to find and book a slot.
-                </p>
-              </div>
-            ) : (
-              <>
-                <div className="space-y-3">
-                  {data.bookings.map((b) => (
-                    <BookingRow key={b.bookingId} booking={b} />
-                  ))}
-                </div>
-
-                {/* Pagination */}
-                {data.totalPages > 1 && (
-                  <div className="mt-6 flex items-center justify-between">
-                    <button
-                      onClick={() => setPage((p) => Math.max(0, p - 1))}
-                      disabled={page === 0}
-                      className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40"
-                    >
-                      Previous
-                    </button>
-                    <span className="text-sm text-gray-500">
-                      Page {page + 1} of {data.totalPages}
-                    </span>
-                    <button
-                      onClick={() => setPage((p) => p + 1)}
-                      disabled={page >= data.totalPages - 1}
-                      className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40"
-                    >
-                      Next
-                    </button>
-                  </div>
-                )}
-              </>
+    <div className="flex min-h-screen flex-col bg-gray-50">
+      <Header />
+      <main className="flex-1 py-8">
+        <div className="mx-auto max-w-2xl px-4 sm:px-6">
+          <div className="mb-6">
+            <h1 className="text-2xl font-extrabold text-gray-900">My Bookings</h1>
+            {data && (
+              <p className="text-sm text-gray-500 mt-1">{data.totalElements} total booking(s)</p>
             )}
           </div>
-        </main>
-        <Footer />
-      </div>
+
+          {isLoading ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-24 animate-pulse rounded-xl bg-gray-200" />
+              ))}
+            </div>
+          ) : error ? (
+            <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+              {error}
+            </div>
+          ) : !data || data.bookings.length === 0 ? (
+            <div className="rounded-xl border border-gray-200 bg-white p-10 text-center shadow-sm">
+              <p className="text-gray-500 font-medium">No bookings yet.</p>
+              <p className="text-sm text-gray-400 mt-1">
+                Browse venues to find and book a slot.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="space-y-3">
+                {data.bookings.map((b) => (
+                  <BookingRow key={b.bookingId} booking={b} />
+                ))}
+              </div>
+
+              {/* Pagination */}
+              {data.totalPages > 1 && (
+                <div className="mt-6 flex items-center justify-between">
+                  <button
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                    disabled={page === 0}
+                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+                  >
+                    Previous
+                  </button>
+                  <span className="text-sm text-gray-500">
+                    Page {page + 1} of {data.totalPages}
+                  </span>
+                  <button
+                    onClick={() => setPage((p) => p + 1)}
+                    disabled={page >= data.totalPages - 1}
+                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
+export default function BookingsPage() {
+  return (
+    <ProtectedRoute>
+      <BookingsContent />
     </ProtectedRoute>
   );
 }

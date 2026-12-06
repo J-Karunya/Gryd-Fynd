@@ -26,9 +26,11 @@ function VenueDetailContent() {
   >([]);
   const [isSavingSchedule, setIsSavingSchedule] = useState(false);
   const [scheduleMessage, setScheduleMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
+    setLoadError(null);
     const [venueRes, groundsRes, opHoursRes] = await Promise.all([
       fetchVenue(venueId),
       fetchVenueGrounds(venueId),
@@ -37,6 +39,10 @@ function VenueDetailContent() {
 
     if (venueRes.ok && venueRes.data) {
       setVenue(venueRes.data);
+    } else if (!venueRes.ok) {
+      setLoadError(venueRes.error || 'Failed to load venue details.');
+    } else {
+      setLoadError('Failed to load venue details.');
     }
     if (groundsRes.ok && groundsRes.data) {
       setGrounds(groundsRes.data);
@@ -97,10 +103,25 @@ function VenueDetailContent() {
     setIsSavingSchedule(false);
   };
 
-  if (isLoading || !venue) {
+  if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <p className="text-sm text-gray-500">Loading venue details...</p>
+      </div>
+    );
+  }
+
+  if (loadError || !venue) {
+    return (
+      <div className="min-h-screen flex flex-col bg-gray-50">
+        <Header />
+        <main className="flex-grow max-w-2xl w-full mx-auto px-4 py-12 text-center space-y-4">
+          <p className="text-sm text-red-600">{loadError || 'Venue not found.'}</p>
+          <Link href="/owner/venues" className="inline-block text-xs font-medium text-brand-600 hover:underline">
+            &larr; Back to Venues
+          </Link>
+        </main>
+        <Footer />
       </div>
     );
   }
