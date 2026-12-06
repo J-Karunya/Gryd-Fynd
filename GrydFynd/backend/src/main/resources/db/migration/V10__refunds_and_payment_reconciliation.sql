@@ -159,7 +159,7 @@ CREATE UNIQUE INDEX uq_refunds_payment_idempotency
 
 CREATE UNIQUE INDEX uq_refunds_compensation
     ON refunds (compensation_id)
-    WHERE compensation_id IS NOT NULL;
+    WHERE compensation_id IS NOT NULL AND refund_status <> 'FAILED';
 
 CREATE INDEX idx_refunds_booking
     ON refunds (booking_id, created_at ASC);

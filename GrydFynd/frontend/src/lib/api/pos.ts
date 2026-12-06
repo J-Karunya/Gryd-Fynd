@@ -104,10 +104,30 @@ export async function fetchPosBookingDetail(
   );
 }
 
+export async function previewPosCancellation(
+  tenantId: string,
+  bookingId: string,
+  reasonCode: string = 'VENUE_REQUESTED'
+) {
+  return apiFetch<import('@/types/payment').CancellationPreviewResponse>(
+    `/api/v1/tenants/${tenantId}/pos/bookings/${bookingId}/cancellation-preview`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ reasonCode }),
+    }
+  );
+}
+
 export async function cancelPosBooking(
   tenantId: string,
   bookingId: string,
-  payload: { reason?: string; notes?: string }
+  payload: {
+    reason?: string;
+    notes?: string;
+    reasonCode?: string;
+    expectedRefundPaise?: number;
+    idempotencyKey?: string;
+  }
 ): Promise<ApiResponse<AssistedBookingResponse>> {
   return apiFetch<AssistedBookingResponse>(
     `/api/v1/tenants/${tenantId}/pos/bookings/${bookingId}/cancel`,

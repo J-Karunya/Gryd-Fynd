@@ -3,10 +3,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { fetchVenue } from '@/lib/api/venues';
-import { fetchVenueGrounds } from '@/lib/api/grounds';
+import { fetchPublicVenue, VenueDetailDto, PublicGroundDto } from '@/lib/api/discovery';
 import { fetchGroundAvailability } from '@/lib/api/availability';
-import { Venue, Ground } from '@/types/venue';
 import { GroundAvailabilityResponse } from '@/types/availability';
 import Header from '@/components/ui/Header';
 import Footer from '@/components/ui/Footer';
@@ -18,8 +16,8 @@ export default function PublicVenueAvailabilityPage() {
   const params = useParams();
   const venueId = params.venueId as string;
 
-  const [venue, setVenue] = useState<Venue | null>(null);
-  const [grounds, setGrounds] = useState<Ground[]>([]);
+  const [venue, setVenue] = useState<VenueDetailDto | null>(null);
+  const [grounds, setGrounds] = useState<PublicGroundDto[]>([]);
   const [selectedGroundId, setSelectedGroundId] = useState<string>('');
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [availability, setAvailability] = useState<GroundAvailabilityResponse | null>(null);
@@ -30,22 +28,20 @@ export default function PublicVenueAvailabilityPage() {
   useEffect(() => {
     async function init() {
       setIsLoading(true);
-      const [venueRes, groundsRes] = await Promise.all([
-        fetchVenue(venueId),
-        fetchVenueGrounds(venueId),
-      ]);
-
-      if (venueRes.ok && venueRes.data) {
-        setVenue(venueRes.data);
-      }
-      if (groundsRes.ok && groundsRes.data) {
-        const active = groundsRes.data.filter((g) => g.groundStatus === 'ACTIVE');
+      setError(null);
+      try {
+        const publicVenue = await fetchPublicVenue(venueId);
+        setVenue(publicVenue);
+        const active = publicVenue.grounds || [];
         setGrounds(active);
         if (active.length > 0) {
-          setSelectedGroundId(active[0].id);
+          setSelectedGroundId(active[0].groundId);
         }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Venue not found or unavailable.');
+      } finally {
+        setIsLoading(false);
       }
-      setIsLoading(false);
     }
     if (venueId) {
       init();
@@ -85,7 +81,7 @@ export default function PublicVenueAvailabilityPage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mb-6">
             <h1 className="text-3xl font-extrabold text-gray-900">
-              {venue ? venue.name : 'Sports Facility'} — Bookings & Availability
+              {venue ? venue.venueName : 'Sports Facility'} — Bookings & Availability
             </h1>
             {venue && (
               <p className="mt-1 text-sm text-gray-600">
@@ -117,8 +113,8 @@ export default function PublicVenueAvailabilityPage() {
                     className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-800 focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
                   >
                     {grounds.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name} ({g.sport?.name ?? 'Sport'})
+                      <option key={g.groundId} value={g.groundId}>
+                        {g.name} ({g.sport || 'Sport'})
                       </option>
                     ))}
                   </select>

@@ -51,8 +51,12 @@ Both `PaymentVerificationService` (checkout callback) and `WebhookProcessingServ
 
 ## 5. Out of Scope in M9A (Deferred to M9B–M9D)
 
-- Actual refund execution & Razorpay Refunds API (M9B)
+- Actual refund execution & Razorpay Refunds API (M9B) — **Complete (`V10` + WireMock/Simulated Verified)**
 - Double-entry financial ledger (`ledger_transactions` / `ledger_entries`) (M9C)
 - Platform commission collection & statutory GST invoices (M9C)
 - Owner settlement batches & Razorpay Route payouts (M9C/M9D approval-gated)
 - Financial reporting UI & CSV export (M9D)
+
+> **Milestone 9B Update:** Refunds (`refunds`, `refund_request_groups`, `refund_audit_events`), cancellation policy snapshots (`cancellation_policies`, `booking_cancellation_policy_snapshots`), immutable downward corrections (`payment_corrections`), lease-backed reconciliation (`reconciliation_work`, `reconciliation_cases`), and M9A compensation fulfillment are now active. See [refund-architecture.md](refund-architecture.md).
+
+> **Milestone 9C Update:** Every captured `GATEWAY_VERIFIED`/`SIMULATED_DEV` payment, `STAFF_RECORDED` offline collection, and late-capture compensation atomically enqueues a `financial_posting_events` row (`V11`) for double-entry ledger posting, `commission_snapshots` / `settlement_accruals` evaluation (`V12`), and sequential `PAYMENT_RECEIPT` PDF rendering (`V13`). See [financial-ledger.md](financial-ledger.md) and [accounting-posting-rules.md](accounting-posting-rules.md).

@@ -17,6 +17,9 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
   useEffect(() => {
     if (!isLoading) {
       if (!isAuthenticated) {
+        if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+          sessionStorage.setItem('returnUrl', window.location.pathname + window.location.search);
+        }
         router.push('/login');
       } else if (allowedRoles && allowedRoles.length > 0) {
         const userGlobalRoles: RoleType[] = user?.globalRoles || [];

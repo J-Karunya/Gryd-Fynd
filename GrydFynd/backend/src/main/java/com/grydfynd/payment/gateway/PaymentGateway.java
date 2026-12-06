@@ -21,6 +21,12 @@ public interface PaymentGateway {
 
     List<GatewayPaymentDetails> fetchOrderPayments(String gatewayOrderId);
 
+    GatewayRefundResult createRefund(GatewayRefundCommand command);
+
+    GatewayRefundResult fetchRefund(String gatewayRefundId);
+
+    List<GatewayRefundResult> fetchPaymentRefunds(String gatewayPaymentId);
+
     boolean verifyCheckoutSignature(String gatewayOrderId, String gatewayPaymentId, String signature);
 
     boolean verifyWebhookSignature(String rawPayload, String signatureHeader);

@@ -12,6 +12,8 @@ public record BookingPaymentStatusResponse(
         int priceSnapshotPaise,
         int paidPaise,
         int remainingPaise,
+        int refundedPaise,
+        int pendingRefundPaise,
         String currency,
         Instant reservationExpiresAt,
         Instant paymentDeadlineAt,
@@ -22,7 +24,9 @@ public record BookingPaymentStatusResponse(
         String checkoutKey,
         PaymentAttemptSummary latestAttempt,
         List<PaymentRecordResponse> payments,
-        List<CompensationSummary> compensations
+        List<CompensationSummary> compensations,
+        List<RefundResponse> refunds,
+        List<PaymentCorrectionResponse> corrections
 ) {
     public record PaymentAttemptSummary(
             UUID attemptId,
@@ -47,6 +51,10 @@ public record BookingPaymentStatusResponse(
             String currency,
             String status,
             String reason,
-            Instant createdAt
+            Instant createdAt,
+            UUID linkedRefundId,
+            String linkedRefundReference,
+            String linkedRefundStatus,
+            Instant resolvedAt
     ) {}
 }

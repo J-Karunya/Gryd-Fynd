@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { useAuth } from '@/hooks/useAuth';
@@ -19,7 +19,10 @@ function OwnerDashboardContent() {
   const [actionMessage, setActionMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isSubmittingStaff, setIsSubmittingStaff] = useState(false);
 
-  const memberships: TenantMembership[] = user?.memberships || [];
+  const memberships: TenantMembership[] = useMemo(
+    () => user?.memberships || [],
+    [user?.memberships]
+  );
 
   useEffect(() => {
     if (memberships.length > 0 && !selectedTenantId) {
@@ -118,6 +121,12 @@ function OwnerDashboardContent() {
               className="btn-primary text-xs px-3.5 py-2 rounded-lg font-medium shadow-sm"
             >
               📅 Unified Calendar
+            </Link>
+            <Link
+              href="/owner/refunds"
+              className="btn-secondary text-xs px-3.5 py-2 rounded-lg font-medium shadow-sm"
+            >
+              💸 Refunds & Policy
             </Link>
             <Link
               href="/owner/venues"

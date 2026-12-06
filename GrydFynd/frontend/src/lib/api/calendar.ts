@@ -61,7 +61,13 @@ export async function fetchCalendarEventDetail(
 export async function cancelCalendarReservation(
   tenantId: string,
   reservationId: string,
-  payload: { reason?: string; notes?: string }
+  payload: {
+    reason?: string;
+    notes?: string;
+    reasonCode?: string;
+    expectedRefundPaise?: number;
+    idempotencyKey?: string;
+  }
 ): Promise<ApiResponse<CalendarEventDetail>> {
   return apiFetch<CalendarEventDetail>(
     `/api/v1/tenants/${tenantId}/calendar/events/${reservationId}/cancel`,

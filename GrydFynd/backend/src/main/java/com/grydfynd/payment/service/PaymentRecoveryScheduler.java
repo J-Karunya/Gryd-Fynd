@@ -131,11 +131,13 @@ public class PaymentRecoveryScheduler {
 
         Instant now = Instant.now();
 
-        // If gateway order ID was never received and booking is already EXPIRED/CANCELLED, close CREATED attempt cleanly
+        // If gateway order ID was never received, close CREATED/AMBIGUOUS attempt after expiry, or defer briefly
         if (attempt.getGatewayOrderId() == null) {
             if (attempt.getExpiresAt() != null && now.isAfter(attempt.getExpiresAt())) {
                 txTemplate.executeWithoutResult(status -> attemptRepository.findByIdForUpdate(attemptId).ifPresent(pa -> {
-                    if (pa.getStatus() == PaymentAttemptStatus.CREATED && pa.getGatewayOrderId() == null) {
+                    if ((pa.getStatus() == PaymentAttemptStatus.CREATED
+                            || pa.getStatus() == PaymentAttemptStatus.AMBIGUOUS)
+                            && pa.getGatewayOrderId() == null) {
                         pa.setStatus(PaymentAttemptStatus.EXPIRED);
                         pa.setNextRecoveryAt(null);
                         pa.setUpdatedAt(Instant.now());
@@ -144,12 +146,14 @@ public class PaymentRecoveryScheduler {
                 }));
                 return true;
             }
+            deferRecovery(attemptId, 30);
             return false;
         }
 
         Optional<PaymentGateway> gatewayOpt = gatewayRegistry.findByName(attempt.getGatewayName())
                 .filter(PaymentGateway::isAvailable);
         if (gatewayOpt.isEmpty()) {
+            deferRecovery(attemptId, 60);
             return false;
         }
         PaymentGateway gateway = gatewayOpt.get();
@@ -209,6 +213,16 @@ public class PaymentRecoveryScheduler {
 
         scheduleNextRecovery(attemptId);
         return false;
+    }
+
+    private void deferRecovery(UUID attemptId, long delaySeconds) {
+        txTemplate.executeWithoutResult(status -> attemptRepository.findByIdForUpdate(attemptId).ifPresent(pa -> {
+            if (!pa.getStatus().isTerminal()) {
+                pa.setNextRecoveryAt(Instant.now().plusSeconds(delaySeconds));
+                pa.setUpdatedAt(Instant.now());
+                attemptRepository.save(pa);
+            }
+        }));
     }
 
     private void scheduleNextRecovery(UUID attemptId) {

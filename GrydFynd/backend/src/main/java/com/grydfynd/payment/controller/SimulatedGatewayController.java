@@ -8,18 +8,22 @@ import com.grydfynd.booking.enums.ActorType;
 import com.grydfynd.booking.repository.BookingDetailsRepository;
 import com.grydfynd.booking.repository.ReservationAuditEventRepository;
 import com.grydfynd.common.exception.ResourceNotFoundException;
+import com.grydfynd.financial.documents.DocumentGenerationWorker;
 import com.grydfynd.inventory.entity.InventoryReservation;
 import com.grydfynd.inventory.enums.ReservationStatus;
 import com.grydfynd.inventory.repository.InventoryReservationRepository;
 import com.grydfynd.payment.dto.BookingPaymentStatusResponse;
 import com.grydfynd.payment.dto.WebhookReceiptResponse;
 import com.grydfynd.payment.entity.PaymentAttempt;
+import com.grydfynd.payment.entity.Refund;
 import com.grydfynd.payment.exception.GatewayUnavailableException;
 import com.grydfynd.payment.gateway.GatewayPaymentDetails;
 import com.grydfynd.payment.gateway.GatewayPaymentStatus;
+import com.grydfynd.payment.gateway.GatewayRefundStatus;
 import com.grydfynd.payment.gateway.PaymentGatewayRegistry;
 import com.grydfynd.payment.gateway.SimulatedPaymentGateway;
 import com.grydfynd.payment.repository.PaymentAttemptRepository;
+import com.grydfynd.payment.repository.RefundRepository;
 import com.grydfynd.payment.service.PaymentOrchestrationService;
 import com.grydfynd.payment.service.WebhookProcessingService;
 import jakarta.validation.Valid;
@@ -54,8 +58,10 @@ public class SimulatedGatewayController {
     private final InventoryReservationRepository reservationRepository;
     private final ReservationAuditEventRepository auditRepository;
     private final PaymentAttemptRepository attemptRepository;
+    private final RefundRepository refundRepository;
     private final PaymentOrchestrationService orchestrationService;
     private final WebhookProcessingService webhookProcessingService;
+    private final DocumentGenerationWorker documentGenerationWorker;
     private final ObjectMapper objectMapper;
     private final Environment environment;
 
@@ -65,8 +71,10 @@ public class SimulatedGatewayController {
             InventoryReservationRepository reservationRepository,
             ReservationAuditEventRepository auditRepository,
             PaymentAttemptRepository attemptRepository,
+            RefundRepository refundRepository,
             PaymentOrchestrationService orchestrationService,
             WebhookProcessingService webhookProcessingService,
+            DocumentGenerationWorker documentGenerationWorker,
             ObjectMapper objectMapper,
             Environment environment) {
         this.gatewayRegistry = gatewayRegistry;
@@ -74,8 +82,10 @@ public class SimulatedGatewayController {
         this.reservationRepository = reservationRepository;
         this.auditRepository = auditRepository;
         this.attemptRepository = attemptRepository;
+        this.refundRepository = refundRepository;
         this.orchestrationService = orchestrationService;
         this.webhookProcessingService = webhookProcessingService;
+        this.documentGenerationWorker = documentGenerationWorker;
         this.objectMapper = objectMapper;
         this.environment = environment;
     }
@@ -251,6 +261,64 @@ public class SimulatedGatewayController {
         }
 
         return ResponseEntity.ok(orchestrationService.getBookingPaymentStatus(bookingId, principal.getId()));
+    }
+
+    public record SimulatedRefundModeRequest(@NotBlank String nextStatus) {}
+
+    @PostMapping("/test-next-refund-mode")
+    public ResponseEntity<Map<String, String>> setNextSimulatedRefundMode(
+            @Valid @RequestBody SimulatedRefundModeRequest request) {
+        SimulatedPaymentGateway sim = requireSimGateway();
+        GatewayRefundStatus mode = GatewayRefundStatus.valueOf(request.nextStatus().trim().toUpperCase());
+        sim.setNextSimulatedRefundOutcome(mode);
+        return ResponseEntity.ok(Map.of("nextSimulatedRefundStatus", mode.name()));
+    }
+
+    @PostMapping("/test-fail-next-doc")
+    public ResponseEntity<Map<String, String>> failNextDocumentGenerationOnce() {
+        requireSimGateway();
+        documentGenerationWorker.simulateNextFailureOnce();
+        return ResponseEntity.ok(Map.of("nextDocFailureSimulated", "true"));
+    }
+
+    @PostMapping("/test-refund-webhook/{refundId}")
+    public ResponseEntity<WebhookReceiptResponse> simulateRefundWebhook(
+            @PathVariable UUID refundId,
+            @RequestParam(defaultValue = "PROCESSED") String targetStatus) throws Exception {
+        SimulatedPaymentGateway sim = requireSimGateway();
+        Refund refund = refundRepository.findByIdWithDetails(refundId)
+                .orElseThrow(() -> new ResourceNotFoundException("Refund not found: " + refundId));
+        if (refund.getGatewayRefundId() == null) {
+            throw new IllegalStateException("Refund has no gatewayRefundId yet.");
+        }
+        GatewayRefundStatus status = GatewayRefundStatus.valueOf(targetStatus.trim().toUpperCase());
+        String failCode = status == GatewayRefundStatus.FAILED ? "SIM_WEBHOOK_FAILED" : null;
+        String failReason = status == GatewayRefundStatus.FAILED ? "Simulated webhook refund failure" : null;
+        var updated = sim.updateSimulatedRefundStatus(refund.getGatewayRefundId(), status, failCode, failReason);
+
+        String eventType = switch (status) {
+            case PROCESSED -> "refund.processed";
+            case FAILED -> "refund.failed";
+            default -> "refund.created";
+        };
+        Map<String, Object> refundEntity = new LinkedHashMap<>();
+        refundEntity.put("id", updated.gatewayRefundId());
+        refundEntity.put("payment_id", updated.gatewayPaymentId());
+        refundEntity.put("amount", updated.amountPaise());
+        refundEntity.put("currency", updated.currency());
+        refundEntity.put("status", status.name().toLowerCase());
+        refundEntity.put("notes", Map.of("refund_reference", refund.getRefundReference()));
+        if (failCode != null) refundEntity.put("error_code", failCode);
+        if (failReason != null) refundEntity.put("error_description", failReason);
+
+        String rawPayload = objectMapper.writeValueAsString(Map.of(
+                "event", eventType,
+                "payload", Map.of("refund", Map.of("entity", refundEntity))
+        ));
+        String signature = sim.signSimulatedWebhook(rawPayload);
+        return ResponseEntity.ok(webhookProcessingService.receiveSimulatedWebhook(
+                rawPayload, signature, "sim-evt-" + UUID.randomUUID()
+        ));
     }
 
     private SimulatedPaymentGateway requireSimGateway() {

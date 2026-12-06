@@ -152,3 +152,11 @@ ALTER TABLE inventory_reservations
 - Half-open interval `[)` allows back-to-back bookings (e.g. 10:00–11:00 and 11:00–12:00) without collision.
 - Any concurrent overlapping reservation for the same ground triggers `ERROR 23P01 exclusion_violation` deterministically.
 - Non-blocking statuses (`CANCELLED`, `EXPIRED`) do not participate in the constraint index.
+
+---
+
+## Financial Recovery, Refunds, Double-Entry Ledger & Documents Layer (M9A–M9C)
+
+- **Payment & Refund Isolation:** Reservation exclusivity (`inventory_reservations`) stays decoupled from payment collection (`payment_attempts`, `payment_records`), downward offline corrections (`payment_corrections`), cancellation policy snapshots (`booking_cancellation_policy_snapshots`), refund execution (`refund_request_groups`, `refunds`, `refund_audit_events`), late/conflict compensations (`payment_compensations`), and durable lease-based recovery queues (`reconciliation_work`, `reconciliation_cases`).
+- **Double-Entry Financial Accounting (`V11`–`V13`):** Operational captures, offline collections, late captures, processed refunds, and payment corrections enqueue durable `financial_posting_events` (`AFTER_COMMIT` `PROPAGATION_REQUIRES_NEW` workers + lease scheduler recovery). `LedgerPostingEngine` enforces balanced double-entry transactions (`DEBIT == CREDIT`), immutable `POSTED` transactions/entries via PostgreSQL deferred triggers, versioned `commission_snapshots`, owner `settlement_accruals` / batch approval (`payout-execution-enabled=false`), and concurrency-safe Apache PDFBox non-tax document generation (`tax-invoicing-enabled=false`).
+- See [payment-architecture.md](payment-architecture.md), [refund-architecture.md](refund-architecture.md), [cancellation-policy-engine.md](cancellation-policy-engine.md), [reconciliation-engine.md](reconciliation-engine.md), [financial-ledger.md](financial-ledger.md), [commission-engine.md](commission-engine.md), [settlement-accruals.md](settlement-accruals.md), and [financial-documents.md](financial-documents.md).

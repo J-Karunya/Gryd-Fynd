@@ -9,14 +9,18 @@ import com.grydfynd.booking.repository.ReservationAuditEventRepository;
 import com.grydfynd.calendar.realtime.CalendarChangeType;
 import com.grydfynd.calendar.realtime.CalendarChangedEvent;
 import com.grydfynd.common.exception.ResourceNotFoundException;
+import com.grydfynd.financial.posting.FinancialPostingService;
 import com.grydfynd.inventory.entity.InventoryReservation;
 import com.grydfynd.inventory.enums.ReservationStatus;
 import com.grydfynd.inventory.repository.InventoryReservationRepository;
 import com.grydfynd.payment.dto.BookingPaymentStatusResponse;
+import com.grydfynd.payment.dto.PaymentCorrectionResponse;
 import com.grydfynd.payment.dto.PaymentRecordResponse;
+import com.grydfynd.payment.dto.RefundResponse;
 import com.grydfynd.payment.entity.PaymentAttempt;
 import com.grydfynd.payment.entity.PaymentCompensation;
 import com.grydfynd.payment.entity.PaymentRecord;
+import com.grydfynd.payment.entity.Refund;
 import com.grydfynd.payment.enums.*;
 import com.grydfynd.payment.gateway.GatewayPaymentDetails;
 import com.grydfynd.payment.gateway.GatewayPaymentStatus;
@@ -24,7 +28,9 @@ import com.grydfynd.payment.gateway.PaymentGateway;
 import com.grydfynd.payment.gateway.PaymentGatewayRegistry;
 import com.grydfynd.payment.repository.PaymentAttemptRepository;
 import com.grydfynd.payment.repository.PaymentCompensationRepository;
+import com.grydfynd.payment.repository.PaymentCorrectionRepository;
 import com.grydfynd.payment.repository.PaymentRecordRepository;
+import com.grydfynd.payment.repository.RefundRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -54,8 +60,12 @@ public class PaymentOrchestrationService {
     private final PaymentAttemptRepository attemptRepository;
     private final PaymentRecordRepository paymentRecordRepository;
     private final PaymentCompensationRepository compensationRepository;
+    private final PaymentCorrectionRepository correctionRepository;
+    private final RefundRepository refundRepository;
     private final ReservationAuditEventRepository auditRepository;
     private final PaymentGatewayRegistry gatewayRegistry;
+    private final ReconciliationQueueService reconciliationQueueService;
+    private final FinancialPostingService financialPostingService;
     private final ApplicationEventPublisher eventPublisher;
 
     public PaymentOrchestrationService(
@@ -64,16 +74,24 @@ public class PaymentOrchestrationService {
             PaymentAttemptRepository attemptRepository,
             PaymentRecordRepository paymentRecordRepository,
             PaymentCompensationRepository compensationRepository,
+            PaymentCorrectionRepository correctionRepository,
+            RefundRepository refundRepository,
             ReservationAuditEventRepository auditRepository,
             PaymentGatewayRegistry gatewayRegistry,
+            ReconciliationQueueService reconciliationQueueService,
+            FinancialPostingService financialPostingService,
             ApplicationEventPublisher eventPublisher) {
         this.reservationRepository = reservationRepository;
         this.bookingDetailsRepository = bookingDetailsRepository;
         this.attemptRepository = attemptRepository;
         this.paymentRecordRepository = paymentRecordRepository;
         this.compensationRepository = compensationRepository;
+        this.correctionRepository = correctionRepository;
+        this.refundRepository = refundRepository;
         this.auditRepository = auditRepository;
         this.gatewayRegistry = gatewayRegistry;
+        this.reconciliationQueueService = reconciliationQueueService;
+        this.financialPostingService = financialPostingService;
         this.eventPublisher = eventPublisher;
     }
 
@@ -244,6 +262,7 @@ public class PaymentOrchestrationService {
             booking.setPaymentOutcome(BookingPaymentOutcome.CONFLICT_REFUND_REQUIRED);
             booking.setUpdatedAt(now);
             bookingDetailsRepository.save(booking);
+            financialPostingService.enqueueForCapturedPayment(savedPayment, true);
 
             log.warn("Late capture compensation required [bookingId={}, reservationStatus={}, paymentId={}]",
                     booking.getId(), reservation.getReservationStatus(), savedPayment.getId());
@@ -276,6 +295,7 @@ public class PaymentOrchestrationService {
             booking.setPaymentOutcome(BookingPaymentOutcome.CONFLICT_REFUND_REQUIRED);
             booking.setUpdatedAt(now);
             bookingDetailsRepository.save(booking);
+            financialPostingService.enqueueForCapturedPayment(savedPayment, true);
 
             recordAudit(reservation, currentStatus.name(), currentStatus.name(),
                     actorUserId, actorType,
@@ -305,6 +325,7 @@ public class PaymentOrchestrationService {
         booking.setPaymentOutcome(BookingPaymentOutcome.CAPTURED);
         booking.setUpdatedAt(now);
         bookingDetailsRepository.save(booking);
+        financialPostingService.enqueueForCapturedPayment(savedPayment, false);
 
         recordAudit(reservation, currentStatus.name(), reservation.getReservationStatus().name(),
                 actorUserId, actorType,
@@ -396,11 +417,32 @@ public class PaymentOrchestrationService {
 
         InventoryReservation reservation = booking.getReservation();
         List<PaymentRecord> paymentRecords = paymentRecordRepository.findAllByBookingIdOrderByCreatedAtAsc(bookingId);
-        int paidPaise = paymentRecords.stream()
+        int grossPaidPaise = paymentRecords.stream()
                 .filter(p -> p.getPaymentRecordStatus() == PaymentRecordStatus.RECORDED)
                 .mapToInt(PaymentRecord::getAmountPaise)
                 .sum();
+        List<PaymentCorrectionResponse> correctionDtos = correctionRepository.findAllByBookingIdOrderByCreatedAtAsc(bookingId)
+                .stream()
+                .map(RefundQueryService::toCorrectionDto)
+                .toList();
+        int totalCorrectionDelta = correctionDtos.stream().mapToInt(PaymentCorrectionResponse::correctionDeltaPaise).sum();
+        int paidPaise = Math.max(0, grossPaidPaise - totalCorrectionDelta);
         int remainingPaise = Math.max(0, booking.getPriceSnapshotPaise() - paidPaise);
+
+        List<Refund> bookingRefunds = refundRepository.findAllByBookingIdWithDetailsOrderByCreatedAtAsc(bookingId);
+        int refundedPaise = bookingRefunds.stream()
+                .filter(r -> r.getRefundStatus() == RefundStatus.PROCESSED)
+                .mapToInt(Refund::getAmountPaise)
+                .sum();
+        int pendingRefundPaise = bookingRefunds.stream()
+                .filter(r -> r.getRefundStatus() == RefundStatus.REQUESTED
+                        || r.getRefundStatus() == RefundStatus.PROCESSING
+                        || r.getRefundStatus() == RefundStatus.RECONCILIATION_REQUIRED)
+                .mapToInt(Refund::getAmountPaise)
+                .sum();
+        List<RefundResponse> refundDtos = bookingRefunds.stream()
+                .map(RefundQueryService::toRefundDto)
+                .toList();
 
         Optional<PaymentAttempt> latestAttemptOpt = attemptRepository.findTopByBookingIdOrderByAttemptNumberDesc(bookingId);
         BookingPaymentStatusResponse.PaymentAttemptSummary attemptSummary = latestAttemptOpt
@@ -431,7 +473,11 @@ public class PaymentOrchestrationService {
                         c.getCurrency(),
                         c.getStatus().name(),
                         c.getReason(),
-                        c.getCreatedAt()
+                        c.getCreatedAt(),
+                        c.getRefund() != null ? c.getRefund().getId() : null,
+                        c.getRefund() != null ? c.getRefund().getRefundReference() : null,
+                        c.getRefund() != null ? c.getRefund().getRefundStatus().name() : null,
+                        c.getResolvedAt()
                 ))
                 .toList();
 
@@ -453,6 +499,8 @@ public class PaymentOrchestrationService {
                 booking.getPriceSnapshotPaise(),
                 paidPaise,
                 remainingPaise,
+                refundedPaise,
+                pendingRefundPaise,
                 booking.getCurrency(),
                 reservation.getExpiresAt(),
                 reservation.getPaymentDeadlineAt(),
@@ -463,7 +511,9 @@ public class PaymentOrchestrationService {
                 checkoutKey,
                 attemptSummary,
                 paymentDtos,
-                comps
+                comps,
+                refundDtos,
+                correctionDtos
         );
     }
 
@@ -511,7 +561,14 @@ public class PaymentOrchestrationService {
         compensation.setStatus(CompensationStatus.REQUIRED);
         compensation.setReason(reason);
         compensation.setUpdatedAt(now);
-        compensationRepository.save(compensation);
+        PaymentCompensation saved = compensationRepository.save(compensation);
+        reconciliationQueueService.enqueueWork(
+                ReconciliationWorkType.COMPENSATION_EXECUTION,
+                saved.getId(),
+                booking.getTenant(),
+                booking,
+                now
+        );
     }
 
     private void recordAudit(

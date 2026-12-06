@@ -35,3 +35,11 @@ CREATED ──(gateway order created)──► ORDER_CREATED ──► PENDING /
 
 `RECEIVED -> PROCESSING -> PROCESSED | IGNORED`  
 `PROCESSING -> (transient error & retry_count < max_retries) -> FAILED -> (scheduled backoff retry) -> PROCESSED | DEAD_LETTER`
+
+---
+
+## 4. Refund & Compensation Resolution Flow (M9B)
+
+- `payment_compensations.status`: `REQUIRED -> IN_PROGRESS -> COMPLETED | MANUAL_REVIEW`.
+- Completing an M9A compensation creates a 100% full-amount `Refund` without deducting cancellation charges and marks `payment_compensations.status = COMPLETED` (`resolved_at = now()`) **only** when the linked `Refund` reaches `PROCESSED`.
+- See [refund-state-machine.md](refund-state-machine.md) for the complete `RefundStatus` machine (`REQUESTED -> PROCESSING | PROCESSED | FAILED | RECONCILIATION_REQUIRED`).

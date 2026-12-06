@@ -2,8 +2,17 @@
 // GrydFynd Frontend — API Client Configuration (Phase 2)
 // ============================================================
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080';
+export function getApiBaseUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (
+    typeof window !== 'undefined' &&
+    window.location.port === '3001' &&
+    (!configured || configured === 'http://localhost:8080')
+  ) {
+    return `${window.location.protocol}//${window.location.hostname}:8081`;
+  }
+  return configured || 'http://localhost:8080';
+}
 
 export type ApiResponse<T> =
   | { ok: true; data: T; status: number }
@@ -39,7 +48,7 @@ export async function apiFetch<T>(
       headers['Authorization'] = `Bearer ${inMemoryAccessToken}`;
     }
 
-    const response = await fetch(`${API_BASE_URL}${path}`, {
+    const response = await fetch(`${getApiBaseUrl()}${path}`, {
       ...options,
       headers,
       credentials: 'include', // Sends HttpOnly refresh cookies
@@ -67,7 +76,7 @@ export async function apiFetch<T>(
   } catch (err) {
     const message =
       err instanceof TypeError && err.message.includes('fetch')
-        ? 'Backend unreachable — is the server running on port 8080?'
+        ? `Backend unreachable — is the server running on ${getApiBaseUrl()}?`
         : err instanceof Error
           ? err.message
           : 'Unknown network error';

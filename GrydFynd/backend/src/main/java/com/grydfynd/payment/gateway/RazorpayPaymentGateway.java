@@ -156,6 +156,153 @@ public class RazorpayPaymentGateway implements PaymentGateway {
         }
     }
 
+    @Override
+    public GatewayRefundResult createRefund(GatewayRefundCommand command) {
+        ensureConfigured();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("amount", command.amountPaise());
+        if (!isBlank(command.refundReference())) {
+            body.put("receipt", truncate(command.refundReference(), 40));
+        }
+        Map<String, String> mergedNotes = new LinkedHashMap<>();
+        if (command.notes() != null) {
+            mergedNotes.putAll(command.notes());
+        }
+        if (!isBlank(command.refundReference())) {
+            mergedNotes.put("refund_reference", command.refundReference());
+        }
+        if (command.refundId() != null) {
+            mergedNotes.put("refund_id", command.refundId().toString());
+        }
+        if (!mergedNotes.isEmpty()) {
+            body.put("notes", mergedNotes);
+        }
+
+        try {
+            String responseBody = buildClient()
+                    .post()
+                    .uri("/payments/{paymentId}/refund", command.gatewayPaymentId())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(String.class);
+
+            JsonNode root = objectMapper.readTree(responseBody);
+            GatewayRefundResult result = mapRefundNode(root, command.refundReference());
+            if (isBlank(result.gatewayRefundId())) {
+                throw new GatewayRejectedException("Razorpay create refund response missing refund id");
+            }
+            return result;
+        } catch (Exception ex) {
+            throw translateGatewayException("refund creation", command.refundId(), ex);
+        }
+    }
+
+    @Override
+    public GatewayRefundResult fetchRefund(String gatewayRefundId) {
+        ensureConfigured();
+        try {
+            String responseBody = buildClient()
+                    .get()
+                    .uri("/refunds/{refundId}", gatewayRefundId)
+                    .retrieve()
+                    .body(String.class);
+
+            JsonNode root = objectMapper.readTree(responseBody);
+            return mapRefundNode(root, null);
+        } catch (Exception ex) {
+            throw translateGatewayException("refund lookup", null, ex);
+        }
+    }
+
+    @Override
+    public List<GatewayRefundResult> fetchPaymentRefunds(String gatewayPaymentId) {
+        ensureConfigured();
+        try {
+            String responseBody = buildClient()
+                    .get()
+                    .uri("/payments/{paymentId}/refunds", gatewayPaymentId)
+                    .retrieve()
+                    .body(String.class);
+
+            JsonNode root = objectMapper.readTree(responseBody);
+            JsonNode items = root.path("items");
+            if (!items.isArray()) {
+                return List.of();
+            }
+            List<GatewayRefundResult> result = new ArrayList<>();
+            for (JsonNode item : items) {
+                result.add(mapRefundNode(item, null));
+            }
+            return result;
+        } catch (Exception ex) {
+            throw translateGatewayException("payment refunds lookup", null, ex);
+        }
+    }
+
+    private GatewayRefundResult mapRefundNode(JsonNode node, String fallbackReference) {
+        String id = textOrNull(node, "id");
+        String paymentId = textOrNull(node, "payment_id");
+        int amount = node.path("amount").asInt(0);
+        String currency = textOrDefault(node, "currency", "INR");
+        String rawStatus = textOrDefault(node, "status", "unknown").toUpperCase(Locale.ROOT);
+        GatewayRefundStatus status = switch (rawStatus) {
+            case "PROCESSED" -> GatewayRefundStatus.PROCESSED;
+            case "PENDING" -> GatewayRefundStatus.PENDING;
+            case "FAILED" -> GatewayRefundStatus.FAILED;
+            default -> GatewayRefundStatus.UNKNOWN;
+        };
+        String failureCode = textOrNull(node, "error_code");
+        String failureReason = textOrNull(node, "error_description");
+        if (failureReason == null) {
+            failureReason = textOrNull(node, "failure_reason");
+        }
+        long createdEpoch = node.path("created_at").asLong(0);
+        Instant processedAt = (status == GatewayRefundStatus.PROCESSED)
+                ? (createdEpoch > 0 ? Instant.ofEpochSecond(createdEpoch) : Instant.now())
+                : null;
+        String noteRef = textOrNull(node.path("notes"), "refund_reference");
+        if (noteRef == null) {
+            noteRef = textOrNull(node, "receipt");
+        }
+        if (noteRef == null) {
+            noteRef = fallbackReference;
+        }
+        return new GatewayRefundResult(
+                gatewayName(),
+                id,
+                paymentId,
+                amount,
+                currency,
+                status,
+                failureCode,
+                failureReason,
+                processedAt,
+                noteRef,
+                sanitizeRefundNode(node)
+        );
+    }
+
+    private String sanitizeRefundNode(JsonNode node) {
+        try {
+            ObjectNode sanitized = objectMapper.createObjectNode();
+            copyIfPresent(node, sanitized, "id");
+            copyIfPresent(node, sanitized, "payment_id");
+            copyIfPresent(node, sanitized, "amount");
+            copyIfPresent(node, sanitized, "currency");
+            copyIfPresent(node, sanitized, "status");
+            copyIfPresent(node, sanitized, "receipt");
+            copyIfPresent(node, sanitized, "speed_processed");
+            copyIfPresent(node, sanitized, "speed_requested");
+            copyIfPresent(node, sanitized, "error_code");
+            copyIfPresent(node, sanitized, "error_description");
+            copyIfPresent(node, sanitized, "created_at");
+            return objectMapper.writeValueAsString(sanitized);
+        } catch (Exception ex) {
+            return "{}";
+        }
+    }
+
     private RuntimeException translateGatewayException(String op, UUID attemptId, Exception ex) {
         if (ex instanceof GatewayRejectedException || ex instanceof GatewayTimeoutException || ex instanceof GatewayUnavailableException) {
             return (RuntimeException) ex;

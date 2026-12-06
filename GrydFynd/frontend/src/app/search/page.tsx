@@ -47,18 +47,25 @@ function SearchPageContent() {
   const [endTime, setEndTime] = useState(searchParams.get('endTime') || '');
   const [latitude, setLatitude] = useState<number | undefined>(() => {
     const v = searchParams.get('latitude');
-    return v ? parseFloat(v) : undefined;
+    if (!v) return undefined;
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? n : undefined;
   });
   const [longitude, setLongitude] = useState<number | undefined>(() => {
     const v = searchParams.get('longitude');
-    return v ? parseFloat(v) : undefined;
+    if (!v) return undefined;
+    const n = parseFloat(v);
+    return Number.isFinite(n) ? n : undefined;
   });
   const [radiusKm, setRadiusKm] = useState(searchParams.get('radiusKm') || '25');
   const [locationError, setLocationError] = useState('');
   const [sort, setSort] = useState<SortMode>(
     (searchParams.get('sort') as SortMode) || 'RELEVANCE'
   );
-  const [page, setPage] = useState(parseInt(searchParams.get('page') || '0', 10));
+  const [page, setPage] = useState(() => {
+    const p = parseInt(searchParams.get('page') || '0', 10);
+    return Number.isFinite(p) && p >= 0 ? p : 0;
+  });
 
   // Results state
   const [venues, setVenues] = useState<VenueSummaryDto[]>([]);
@@ -94,18 +101,20 @@ function SearchPageContent() {
     setLoading(true);
     setError('');
     try {
+      const parsedMaxPrice = maxPricePaise ? parseInt(maxPricePaise, 10) : undefined;
+      const parsedRadius = hasLocation ? parseFloat(radiusKm) : undefined;
       const result = await searchVenues({
         q: q || undefined,
         city: city || undefined,
         sport: sport || undefined,
-        maxPricePaise: maxPricePaise ? parseInt(maxPricePaise, 10) : undefined,
+        maxPricePaise: parsedMaxPrice !== undefined && Number.isFinite(parsedMaxPrice) ? parsedMaxPrice : undefined,
         amenityIds: selectedAmenityIds.length > 0 ? selectedAmenityIds : undefined,
         date: hasFullAvailabilityWindow ? date : undefined,
         startTime: hasFullAvailabilityWindow ? startTime : undefined,
         endTime: hasFullAvailabilityWindow ? endTime : undefined,
         latitude,
         longitude,
-        radiusKm: hasLocation ? parseFloat(radiusKm) : undefined,
+        radiusKm: parsedRadius !== undefined && Number.isFinite(parsedRadius) ? parsedRadius : undefined,
         sort,
         page,
         size: 12,

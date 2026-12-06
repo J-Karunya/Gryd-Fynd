@@ -48,6 +48,23 @@ public class TenantAccessService {
             RoleType.GROUND_STAFF
     );
 
+    private static final Set<RoleType> REFUND_READ_ROLES = Set.of(
+            RoleType.VENUE_OWNER,
+            RoleType.FINANCE_MANAGER,
+            RoleType.VENUE_MANAGER
+    );
+
+    private static final Set<RoleType> REFUND_EXECUTION_ROLES = Set.of(
+            RoleType.VENUE_OWNER,
+            RoleType.FINANCE_MANAGER,
+            RoleType.VENUE_MANAGER
+    );
+
+    private static final Set<RoleType> FINANCE_ADMIN_ROLES = Set.of(
+            RoleType.VENUE_OWNER,
+            RoleType.FINANCE_MANAGER
+    );
+
     private final UserRepository userRepository;
     private final TenantMembershipRepository tenantMembershipRepository;
     private final StaffGroundAssignmentRepository staffGroundAssignmentRepository;
@@ -194,4 +211,58 @@ public class TenantAccessService {
         }
         return membership;
     }
+
+    @Transactional(readOnly = true)
+    public AccessContext requireRefundReadAccess(UUID userId, UUID tenantId) {
+        return verifyAccess(userId, tenantId, REFUND_READ_ROLES);
+    }
+
+    @Transactional(readOnly = true)
+    public AccessContext requireRefundExecutionAccess(UUID userId, UUID tenantId) {
+        return verifyAccess(userId, tenantId, REFUND_EXECUTION_ROLES);
+    }
+
+    @Transactional(readOnly = true)
+    public AccessContext requireDiscretionaryOrCorrectionAccess(UUID userId, UUID tenantId) {
+        return verifyAccess(userId, tenantId, FINANCE_ADMIN_ROLES);
+    }
+
+    /**
+     * Resolves tenant scope for finance/reconciliation operations.
+     * Returns empty set + platformAdmin=true when PLATFORM_ADMIN queries globally (tenantId == null).
+     */
+    @Transactional(readOnly = true)
+    public ReconciliationAccessScope resolveReconciliationScope(UUID userId, UUID requestedTenantId) {
+        User user = loadActiveUser(userId);
+        if (user.getGlobalRoles().contains(RoleType.PLATFORM_ADMIN)) {
+            Set<UUID> scoped = requestedTenantId != null ? Set.of(requestedTenantId) : Set.of();
+            return new ReconciliationAccessScope(user, true, requestedTenantId == null, scoped);
+        }
+
+        if (requestedTenantId != null) {
+            requireActiveMembership(requestedTenantId, userId, FINANCE_ADMIN_ROLES);
+            return new ReconciliationAccessScope(user, false, false, Set.of(requestedTenantId));
+        }
+
+        java.util.List<TenantMembership> memberships = tenantMembershipRepository.findAllByUserIdActive(userId);
+        Set<UUID> allowedTenantIds = new HashSet<>();
+        for (TenantMembership tm : memberships) {
+            if (FINANCE_ADMIN_ROLES.contains(tm.getRole())
+                    && tm.getTenant().getDeletedAt() == null
+                    && tm.getTenant().getTenantStatus() == TenantStatus.ACTIVE) {
+                allowedTenantIds.add(tm.getTenant().getId());
+            }
+        }
+        if (allowedTenantIds.isEmpty()) {
+            throw new AccessDeniedException("Access denied: Reconciliation administration requires FINANCE_MANAGER, VENUE_OWNER, or PLATFORM_ADMIN role.");
+        }
+        return new ReconciliationAccessScope(user, false, false, allowedTenantIds);
+    }
+
+    public record ReconciliationAccessScope(
+            User user,
+            boolean platformAdmin,
+            boolean unrestrictedGlobal,
+            Set<UUID> allowedTenantIds
+    ) {}
 }

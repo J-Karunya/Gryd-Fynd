@@ -104,3 +104,11 @@ grydfynd:
     dev-confirmation-enabled: true # Set to false in production
     idempotency-ttl-hours: 24
 ```
+
+---
+
+## Paid-Booking Cancellation & Refund Integration (Milestone 9B)
+
+- `BookingCancellationService` unlocks paid booking cancellation across customer (`/api/v1/bookings/{id}/cancel`), owner calendar (`/api/v1/tenants/{tenantId}/calendar/events/{resId}/cancel`), and Staff POS (`/api/v1/tenants/{tenantId}/pos/bookings/{id}/cancel`).
+- All channels share `POST .../cancellation-preview` (`CancellationPolicyService` + `RefundEligibilityService`), transition `inventory_reservations` to `CANCELLED` (atomically freeing the GiST slot), cancel open payment attempts, persist `RefundRequestGroup` + per-payment `Refund` rows inside canonical DB locks (`inventory_reservations -> booking_details -> payment_records (id ASC)`), and dispatch gateway refunds **post-commit** outside DB transactions.
+- Expired and already-cancelled slots never auto re-acquire on late payment captures; M9A compensations resolve deterministically through M9B 100% refunds without penalty deduction.

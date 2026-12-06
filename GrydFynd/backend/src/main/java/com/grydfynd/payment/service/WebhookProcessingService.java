@@ -7,16 +7,15 @@ import com.grydfynd.booking.enums.ActorType;
 import com.grydfynd.payment.config.PaymentProperties;
 import com.grydfynd.payment.dto.WebhookReceiptResponse;
 import com.grydfynd.payment.entity.PaymentAttempt;
+import com.grydfynd.payment.entity.PaymentRecord;
+import com.grydfynd.payment.entity.Refund;
 import com.grydfynd.payment.entity.WebhookEvent;
-import com.grydfynd.payment.enums.GatewayType;
-import com.grydfynd.payment.enums.PaymentAttemptStatus;
-import com.grydfynd.payment.enums.WebhookEventStatus;
+import com.grydfynd.payment.enums.*;
 import com.grydfynd.payment.exception.GatewayTimeoutException;
 import com.grydfynd.payment.exception.GatewayUnavailableException;
 import com.grydfynd.payment.exception.WebhookSignatureException;
 import com.grydfynd.payment.gateway.*;
-import com.grydfynd.payment.repository.PaymentAttemptRepository;
-import com.grydfynd.payment.repository.WebhookEventRepository;
+import com.grydfynd.payment.repository.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -45,7 +44,12 @@ public class WebhookProcessingService {
     private final PaymentGatewayRegistry gatewayRegistry;
     private final WebhookEventRepository webhookEventRepository;
     private final PaymentAttemptRepository attemptRepository;
+    private final PaymentRecordRepository paymentRecordRepository;
+    private final RefundRepository refundRepository;
+    private final ReconciliationWorkRepository reconciliationWorkRepository;
     private final PaymentOrchestrationService orchestrationService;
+    private final RefundStateService refundStateService;
+    private final ReconciliationQueueService reconciliationQueueService;
     private final ObjectMapper objectMapper;
 
     public WebhookProcessingService(
@@ -54,14 +58,24 @@ public class WebhookProcessingService {
             PaymentGatewayRegistry gatewayRegistry,
             WebhookEventRepository webhookEventRepository,
             PaymentAttemptRepository attemptRepository,
+            PaymentRecordRepository paymentRecordRepository,
+            RefundRepository refundRepository,
+            ReconciliationWorkRepository reconciliationWorkRepository,
             PaymentOrchestrationService orchestrationService,
+            RefundStateService refundStateService,
+            ReconciliationQueueService reconciliationQueueService,
             ObjectMapper objectMapper) {
         this.txTemplate = new TransactionTemplate(transactionManager);
         this.properties = properties;
         this.gatewayRegistry = gatewayRegistry;
         this.webhookEventRepository = webhookEventRepository;
         this.attemptRepository = attemptRepository;
+        this.paymentRecordRepository = paymentRecordRepository;
+        this.refundRepository = refundRepository;
+        this.reconciliationWorkRepository = reconciliationWorkRepository;
         this.orchestrationService = orchestrationService;
+        this.refundStateService = refundStateService;
+        this.reconciliationQueueService = reconciliationQueueService;
         this.objectMapper = objectMapper;
     }
 
@@ -196,6 +210,10 @@ public class WebhookProcessingService {
     }
 
     private void executeClaimedEvent(ClaimedEvent event) throws Exception {
+        if (event.eventType() != null && event.eventType().startsWith("refund.")) {
+            executeClaimedRefundEvent(event);
+            return;
+        }
         PaymentAttempt attempt = resolveAttempt(event.gatewayName(), event.gatewayOrderId(), event.gatewayPaymentId());
         if (attempt == null) {
             log.info("Webhook event did not match any local payment_attempt [eventId={}, orderId={}, paymentId={}]",
@@ -237,6 +255,194 @@ public class WebhookProcessingService {
                     authoritative,
                     "Webhook reported status: " + authoritative.status()
             );
+        }
+    }
+
+    private void executeClaimedRefundEvent(ClaimedEvent event) throws Exception {
+        JsonNode root = objectMapper.readTree(event.sanitizedPayload());
+        JsonNode refundNode = root.path("refund");
+        String gatewayRefundId = textOrNull(refundNode, "id");
+        String gatewayPaymentId = textOrNull(refundNode, "payment_id");
+        if (gatewayPaymentId == null) {
+            gatewayPaymentId = event.gatewayPaymentId();
+        }
+        String refundReference = textOrNull(refundNode, "refund_reference");
+
+        PaymentGateway gateway = gatewayRegistry.requireByName(event.gatewayName());
+        GatewayRefundResult authoritative = fetchAuthoritativeRefund(gateway, event, gatewayRefundId, gatewayPaymentId, refundReference);
+        if (authoritative == null) {
+            throw new GatewayUnavailableException("Unable to verify refund details from gateway for webhook event " + event.id());
+        }
+
+        String finalGatewayRefundId = authoritative.gatewayRefundId() != null ? authoritative.gatewayRefundId() : gatewayRefundId;
+        String finalRefundRef = authoritative.refundReferenceNote() != null ? authoritative.refundReferenceNote() : refundReference;
+        String finalGatewayPaymentId = authoritative.gatewayPaymentId() != null ? authoritative.gatewayPaymentId() : gatewayPaymentId;
+
+        txTemplate.executeWithoutResult(status -> applyAuthoritativeRefundWebhook(
+                event,
+                authoritative,
+                finalGatewayRefundId,
+                finalRefundRef,
+                finalGatewayPaymentId
+        ));
+    }
+
+    private GatewayRefundResult fetchAuthoritativeRefund(
+            PaymentGateway gateway,
+            ClaimedEvent event,
+            String gatewayRefundId,
+            String gatewayPaymentId,
+            String refundReference) {
+        if (!gateway.isAvailable()) {
+            throw new GatewayUnavailableException("Gateway unavailable to verify refund webhook event " + event.id());
+        }
+        if (gatewayRefundId != null) {
+            return gateway.fetchRefund(gatewayRefundId);
+        }
+        if (gatewayPaymentId != null) {
+            List<GatewayRefundResult> list = gateway.fetchPaymentRefunds(gatewayPaymentId);
+            for (GatewayRefundResult r : list) {
+                if (refundReference != null && refundReference.equals(r.refundReferenceNote())) {
+                    return r;
+                }
+            }
+            return list.isEmpty() ? null : list.get(0);
+        }
+        return null;
+    }
+
+    private void applyAuthoritativeRefundWebhook(
+            ClaimedEvent event,
+            GatewayRefundResult authoritative,
+            String gatewayRefundId,
+            String refundReference,
+            String gatewayPaymentId) {
+
+        Optional<Refund> found = Optional.empty();
+        if (gatewayRefundId != null) {
+            found = refundRepository.findByGatewayProviderAndGatewayRefundId(event.gatewayName(), gatewayRefundId);
+        }
+        if (found.isEmpty() && refundReference != null) {
+            found = refundRepository.findByRefundReference(refundReference);
+        }
+
+        WebhookEvent webhookEntity = webhookEventRepository.findById(event.id()).orElse(null);
+
+        if (found.isEmpty()) {
+            log.warn("Unmatched gateway refund webhook received [eventId={}, gatewayRefundId={}, gatewayPaymentId={}]",
+                    event.id(), gatewayRefundId, gatewayPaymentId);
+            if (gatewayPaymentId != null) {
+                paymentRecordRepository.findByGatewayNameAndGatewayPaymentId(event.gatewayName(), gatewayPaymentId)
+                        .ifPresent(pr -> reconciliationQueueService.openOrUpdateCase(
+                                ReconciliationCaseType.UNMATCHED_REFUND_EVENT,
+                                pr.getTenant(),
+                                pr.getBooking(),
+                                null,
+                                pr,
+                                null,
+                                webhookEntity,
+                                null,
+                                "Gateway reported unknown refund " + gatewayRefundId + " for payment " + gatewayPaymentId
+                        ));
+            }
+            return;
+        }
+
+        Refund refund = refundRepository.findByIdForUpdate(found.get().getId()).orElseThrow();
+        if (authoritative.amountPaise() > 0 && authoritative.amountPaise() != refund.getAmountPaise()) {
+            reconciliationQueueService.openOrUpdateCase(
+                    ReconciliationCaseType.GATEWAY_AMOUNT_MISMATCH,
+                    refund.getTenant(),
+                    refund.getBooking(),
+                    null,
+                    refund.getPaymentRecord(),
+                    refund,
+                    webhookEntity,
+                    null,
+                    "Webhook refund amount mismatch: expected " + refund.getAmountPaise() + ", gateway reported " + authoritative.amountPaise()
+            );
+            throw new IllegalStateException("Refund amount mismatch for refund " + refund.getRefundReference());
+        }
+
+        if (refund.getRefundStatus() == RefundStatus.PROCESSED || refund.getRefundStatus() == RefundStatus.FAILED) {
+            // Terminal states must never regress on out-of-order refund.created webhook
+            return;
+        }
+
+        if (authoritative.status() == GatewayRefundStatus.PROCESSED) {
+            refundStateService.transition(
+                    refund,
+                    RefundStatus.PROCESSED,
+                    ActorType.WEBHOOK,
+                    null,
+                    "Webhook " + event.eventType() + " verified refund processed",
+                    gatewayRefundId,
+                    null,
+                    null,
+                    authoritative.processedAt()
+            );
+            completeActiveRefundWork(refund.getId());
+        } else if (authoritative.status() == GatewayRefundStatus.FAILED) {
+            refundStateService.transition(
+                    refund,
+                    RefundStatus.FAILED,
+                    ActorType.WEBHOOK,
+                    null,
+                    "Webhook " + event.eventType() + " reported refund failure",
+                    gatewayRefundId,
+                    authoritative.failureCode() != null ? authoritative.failureCode() : "GATEWAY_REFUND_FAILED",
+                    authoritative.failureReason(),
+                    null
+            );
+            completeActiveRefundWork(refund.getId());
+            reconciliationQueueService.openOrUpdateCase(
+                    ReconciliationCaseType.AMBIGUOUS_REFUND,
+                    refund.getTenant(),
+                    refund.getBooking(),
+                    null,
+                    refund.getPaymentRecord(),
+                    refund,
+                    webhookEntity,
+                    null,
+                    truncate("Webhook refund failed: " + authoritative.failureReason(), 500)
+            );
+        } else {
+            if (gatewayRefundId != null && refund.getGatewayRefundId() == null) {
+                refund.setGatewayRefundId(gatewayRefundId);
+            }
+            if (refund.getRefundStatus() == RefundStatus.REQUESTED) {
+                refundStateService.transition(
+                        refund,
+                        RefundStatus.PROCESSING,
+                        ActorType.WEBHOOK,
+                        null,
+                        "Webhook " + event.eventType() + " confirmed refund pending at gateway",
+                        gatewayRefundId,
+                        null,
+                        null,
+                        null
+                );
+            } else {
+                refund.setUpdatedAt(Instant.now());
+                refundRepository.save(refund);
+            }
+        }
+    }
+
+    private void completeActiveRefundWork(UUID refundId) {
+        List<ReconciliationWorkStatus> active = List.of(ReconciliationWorkStatus.PENDING, ReconciliationWorkStatus.PROCESSING);
+        for (ReconciliationWorkType type : List.of(ReconciliationWorkType.REFUND_DISPATCH, ReconciliationWorkType.REFUND_RECONCILIATION)) {
+            reconciliationWorkRepository.findByWorkTypeAndResourceIdAndStatusIn(type, refundId, active)
+                    .ifPresent(w -> {
+                        Instant now = Instant.now();
+                        w.setStatus(ReconciliationWorkStatus.RESOLVED);
+                        w.setResolvedAt(now);
+                        w.setClaimToken(null);
+                        w.setLeaseOwner(null);
+                        w.setLeaseExpiresAt(null);
+                        w.setUpdatedAt(now);
+                        reconciliationWorkRepository.save(w);
+                    });
         }
     }
 
@@ -292,6 +498,7 @@ public class WebhookProcessingService {
             if (nextCount >= evt.getMaxRetries()) {
                 evt.setStatus(WebhookEventStatus.DEAD_LETTER);
                 evt.setNextRetryAt(null);
+                openDeadLetterCaseIfIdentifiable(evt, errorMsg);
             } else {
                 evt.setStatus(WebhookEventStatus.FAILED);
                 long backoffSeconds = Math.min(300L, (long) properties.getWebhookRetryDelaySeconds() * (1L << Math.min(nextCount - 1, 4)));
@@ -300,6 +507,38 @@ public class WebhookProcessingService {
             evt.setUpdatedAt(now);
             webhookEventRepository.save(evt);
         });
+    }
+
+    private void openDeadLetterCaseIfIdentifiable(WebhookEvent evt, String errorMsg) {
+        PaymentAttempt attempt = resolveAttempt(evt.getGatewayName(), evt.getGatewayOrderId(), evt.getGatewayPaymentId());
+        if (attempt != null) {
+            reconciliationQueueService.openOrUpdateCase(
+                    ReconciliationCaseType.RETRY_EXHAUSTED,
+                    attempt.getTenant(),
+                    attempt.getBooking(),
+                    attempt,
+                    null,
+                    null,
+                    evt,
+                    null,
+                    truncate("Webhook exhausted retries: " + errorMsg, 500)
+            );
+            return;
+        }
+        if (evt.getGatewayPaymentId() != null) {
+            paymentRecordRepository.findByGatewayNameAndGatewayPaymentId(evt.getGatewayName(), evt.getGatewayPaymentId())
+                    .ifPresent(pr -> reconciliationQueueService.openOrUpdateCase(
+                            ReconciliationCaseType.RETRY_EXHAUSTED,
+                            pr.getTenant(),
+                            pr.getBooking(),
+                            null,
+                            pr,
+                            null,
+                            evt,
+                            null,
+                            truncate("Webhook exhausted retries: " + errorMsg, 500)
+                    ));
+        }
     }
 
     private record ParsedWebhook(
@@ -317,11 +556,20 @@ public class WebhookProcessingService {
             String eventType = textOrDefault(root, "event", "unknown");
             JsonNode paymentEntity = root.path("payload").path("payment").path("entity");
             JsonNode orderEntity = root.path("payload").path("order").path("entity");
+            JsonNode refundEntity = root.path("payload").path("refund").path("entity");
 
             String paymentId = textOrNull(paymentEntity, "id");
+            if (paymentId == null) {
+                paymentId = textOrNull(refundEntity, "payment_id");
+            }
             String orderId = textOrNull(paymentEntity, "order_id");
             if (orderId == null) {
                 orderId = textOrNull(orderEntity, "id");
+            }
+            String refundId = textOrNull(refundEntity, "id");
+            String refundRef = textOrNull(refundEntity.path("notes"), "refund_reference");
+            if (refundRef == null) {
+                refundRef = textOrNull(refundEntity, "receipt");
             }
 
             String sha256 = HmacSignatureVerifier.sha256Hex(rawBody);
@@ -329,6 +577,8 @@ public class WebhookProcessingService {
             String dedupKey;
             if (cleanProviderId != null) {
                 dedupKey = "EVT:" + cleanProviderId;
+            } else if (refundId != null && eventType.startsWith("refund.")) {
+                dedupKey = eventType + ":RFND:" + refundId;
             } else if (paymentId != null) {
                 dedupKey = eventType + ":PAY:" + paymentId;
             } else if (orderId != null) {
@@ -361,6 +611,21 @@ public class WebhookProcessingService {
                 copyField(orderEntity, so, "status");
                 copyField(orderEntity, so, "receipt");
                 sanitized.set("order", so);
+            }
+            if (!refundEntity.isMissingNode()) {
+                ObjectNode sr = objectMapper.createObjectNode();
+                copyField(refundEntity, sr, "id");
+                copyField(refundEntity, sr, "payment_id");
+                copyField(refundEntity, sr, "amount");
+                copyField(refundEntity, sr, "currency");
+                copyField(refundEntity, sr, "status");
+                copyField(refundEntity, sr, "receipt");
+                copyField(refundEntity, sr, "error_code");
+                copyField(refundEntity, sr, "error_description");
+                if (refundRef != null) {
+                    sr.put("refund_reference", refundRef);
+                }
+                sanitized.set("refund", sr);
             }
 
             return new ParsedWebhook(

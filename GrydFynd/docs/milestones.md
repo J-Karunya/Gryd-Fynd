@@ -229,3 +229,39 @@
 - [x] Playwright Chromium E2E suite: **5/5 tests passed** across Pass A (simulated checkout 5-scenario flow, `realtime-calendar`, `staff-pos`) & Pass B (`disabled-gateway.spec.ts`).
 - [x] Frontend `tsc --noEmit`, `next lint`, and `next build` passed after final edit.
 - [x] Documentation created/updated (`payment-architecture.md`, `razorpay-integration.md`, `payment-state-machine.md`, `architecture-decisions.md`, `feature-traceability-matrix.md`, `roadmap-alignment.md`, `milestones.md`, `development-log.md`, `.env.example`).
+
+---
+
+## Milestone 9B — Refunds, Payment Reconciliation & Financial Recovery *(Completed & Verified)*
+
+- [x] Schema migration (`V10__refunds_and_payment_reconciliation.sql`): added `cancellation_policies`, `refunds`, `refund_audit_events`, `payment_corrections`, `reconciliation_cases`, and `reconciliation_work_items`, plus partial uniqueness (`uq_refunds_compensation WHERE compensation_id IS NOT NULL AND refund_status <> 'FAILED'`) and claim/query indexes verified via PostgreSQL `EXPLAIN`.
+- [x] Configurable versioned cancellation policies (`CancellationPolicyService`, `CancellationPolicyController`) with two-sided time-to-kickoff evaluation, venue-forced 100% refunds, and immutable policy snapshots on cancellation.
+- [x] Gateway & simulated refund adapters (`RazorpayPaymentGateway`, `SimulatedPaymentGateway`, `SimulatedGatewayController` behind `@Profile({"dev","test"})`) gated by `grydfynd.payment.production-refund-enabled=false` by default; offline Cash/UPI refund recording and settlement (`OfflineRefundService`); immutable payment corrections (`PaymentCorrectionService`, preserving original amount).
+- [x] Shared refund state machine and orchestration (`RefundEligibilityService`, `RefundStateService`, `RefundOrchestrationService`), unlocking paid booking cancellations cleanly across online (`/api/v1/bookings/{id}/cancel`), calendar (`/api/v1/tenants/{tenantId}/calendar/events/{reservationId}/cancel`), and POS (`/api/v1/tenants/{tenantId}/pos/bookings/{id}/cancel`).
+- [x] Refund webhook processing (`refund.created`, `refund.processed`, `refund.failed`) with HMAC-SHA256 verification and automatic dead-letter case escalation (`WebhookProcessingService`).
+- [x] Durable PostgreSQL `FOR UPDATE SKIP LOCKED` lease worker, exponential retry policy, metrics contributor (`/actuator/info` `reconciliation`), compensation auto-execution (`No Auto Re-acquisition` enforced), and manual review case workflow (`ReconciliationClaimService`, `ReconciliationWorker`, `ReconciliationQueueService`, `PaymentCompensationService`, `ReconciliationMetricsService`, `ReconciliationController`).
+- [x] Frontend UI: `CancellationDialog`, `OwnerCancellationDialog`, `RefundStatusTimeline`, `/owner/refunds`, `/owner/refunds/[refundId]`, `/admin/finance/reconciliation`, POS booking correction/refund modals, and public `/venues/[venueId]/availability` discovery fix.
+- [x] Automated backend JUnit 5 + PostgreSQL + WireMock suite (`mvn clean test package`): **41/41 tests passed** (`0` failures, `0` errors, `0` skipped — 32 regression + 9 M9B tests).
+- [x] Playwright Chromium E2E suite: **6/6 tests passed** across Pass A (**5/5**: `m9b-refunds-reconciliation`, `payment-checkout`, `realtime-calendar` unit + E2E, `staff-pos`) and Pass B (**1/1**: `disabled-gateway`). Live Razorpay sandbox refund API remains `BLOCKED — CREDENTIALS REQUIRED`.
+- [x] Frontend `tsc --noEmit`, `next lint`, and `next build` passed across **30 routes**.
+- [x] Documentation created/updated (`refund-architecture.md`, `refund-state-machine.md`, `cancellation-policy-engine.md`, `reconciliation-engine.md`, `payment-corrections-and-offline-refunds.md`, `architecture.md`, `architecture-decisions.md`, `booking-engine.md`, `payment-architecture.md`, `payment-state-machine.md`, `razorpay-integration.md`, `milestones.md`, `development-log.md`, `roadmap-alignment.md`, `feature-traceability-matrix.md`, `.env.example`).
+
+---
+
+### Milestone 9C: Double-Entry Financial Ledger, Commission, Settlement Accruals & Financial Documents
+Status: COMPLETE & VERIFIED (Simulated / WireMock; Live Razorpay Sandbox BLOCKED — Credentials Required)
+Duration: Verified after M9B
+Dependencies: M9A, M9B
+
+#### Deliverables
+- [x] Flyway migrations `V11__financial_ledger_and_posting.sql`, `V12__commission_and_settlement_accruals.sql`, and `V13__financial_documents.sql` with PostgreSQL double-entry invariant triggers (`enforce_ledger_transaction_balance`, `enforce_ledger_entry_immutability`, `enforce_ledger_account_protection`), append-only posting items, commission policy snapshots, settlement accrual/batch tables, and per-tenant document sequence counters.
+- [x] Append-only double-entry ledger core (`AccountingBook`, `LedgerAccount`, `LedgerTransaction`, `LedgerEntry`, `LedgerPostingEngine`, `LedgerAccountService`, `TrialBalanceService`) separating `CUSTOMER_PAYMENT`, `PAYMENT_SETTLEMENT_ACCRUAL`, `REFUND_ACCRUAL`, `CORRECTION_ADJUSTMENT`, `LATE_CAPTURE_UNALLOCATED`, `UNALLOCATED_COMPENSATION_REFUND`, `SETTLEMENT_BATCH_PREPARED`, `SETTLEMENT_BATCH_CANCELLED`, and `REVERSAL` transactions.
+- [x] Transactional `AFTER_COMMIT` (`PROPAGATION_REQUIRES_NEW`) financial posting & backfill pipeline (`FinancialPostingService`, `FinancialEventProcessor`, `FinancialPostingWorker`, `HistoricalBackfillService`) with safe dry-run/execute backfill that never fabricates unconfigured historical commissions.
+- [x] Commercial-isolation commission & accrual engine (`CommissionPolicyService`, `CommissionCalculationService`, `SettlementAccrualService`, `SettlementBatchService`, `OwnerFinancialBalanceService`): defaults keep `production-commission-enabled=false`, `tax-invoicing-enabled=false`, and `payout-execution-enabled=false` (batches stop at `APPROVED` pending M9D payout execution).
+- [x] Sequential non-tax PDF document engine (`DocumentNumberService`, `DocumentGenerationService`, `DocumentGenerationWorker`, `PdfGenerationService` using Apache PDFBox, `LocalDocumentStorageService`): `PAYMENT_RECEIPT`, `REFUND_RECEIPT`, `SETTLEMENT_STATEMENT`, plus GST `TAX_INVOICE` / `CREDIT_NOTE` explicitly gated (`TAX_INVOICING_DISABLED`) until GST compliance is enabled, and retryable failed document jobs preserving the pre-allocated `documentNumber`.
+- [x] Accounting integrity & reconciliation checks (`AccountingReconciliationService`, `TenantFinanceController`, `FinancialAdminController`, `BookingDocumentController`, `/actuator/info` `financialLedger` contributor).
+- [x] Frontend M9C workspaces (`BookingDocumentsPanel`, `/owner/finance/summary`, `/owner/finance/settlements`, `/owner/finance/documents`, `/admin/finance/ledger`, `/admin/finance/trial-balance`, `/admin/finance/posting-review`) and `Header` RBAC links.
+- [x] Backend JUnit 5 + PostgreSQL + WireMock suite: **49/49 tests passed** (`FinancialLedgerAndTriggerIntegrityTest`, `FinancialAccountingAndCommissionIntegrationTest`, `SettlementAndDocumentIntegrationTest`, plus full M1–M9B regression suite).
+- [x] Playwright Chromium E2E suite: **7/7 tests passed** across Pass A (**6/6**: `m9b-refunds-reconciliation`, `m9c-ledger-commission-documents`, `payment-checkout`, `realtime-calendar` unit + E2E, `staff-pos`) and Pass B (**1/1**: `disabled-gateway`). Live Razorpay sandbox remains `BLOCKED — CREDENTIALS REQUIRED`.
+- [x] Frontend `tsc --noEmit`, `next lint`, and `next build` passed across **36 routes** (27 static pages / 36 total app routes).
+- [x] Documentation created/updated (`financial-ledger.md`, `chart-of-accounts.md`, `accounting-posting-rules.md`, `commission-engine.md`, `settlement-accruals.md`, `financial-documents.md`, `accounting-reconciliation.md`, `financial-data-backfill.md`, `architecture.md`, `architecture-decisions.md` (`ADR-13`), `payment-architecture.md`, `refund-architecture.md`, `milestones.md`, `development-log.md`, `roadmap-alignment.md`, `feature-traceability-matrix.md`, `.env.example`).
