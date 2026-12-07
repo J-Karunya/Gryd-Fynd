@@ -11,6 +11,7 @@ import type { CalendarChangeNotification } from '@/types/realtime';
 import { useCalendarFilters } from '@/hooks/useCalendarFilters';
 import { useOwnerCalendar } from '@/hooks/useOwnerCalendar';
 import { useCalendarRealtime } from '@/hooks/useCalendarRealtime';
+import { useVenueGrounds } from '@/hooks/useVenueGrounds';
 import { CalendarToolbar } from './CalendarToolbar';
 import { CalendarFilters } from './CalendarFilters';
 import { CalendarSummary } from './CalendarSummary';
@@ -205,6 +206,14 @@ export function OwnerCalendar() {
   scheduleRefreshRef.current = scheduleRealtimeRefresh;
   refreshNowRef.current = refreshNow;
 
+  const { venueGrounds, isLoadingGrounds } = useVenueGrounds({
+    venueId: selectedVenueId,
+    isAuthenticated,
+    calendar,
+    hasGroundOrSportFilter:
+      filters.selectedGroundIds.length > 0 || filters.selectedSportIds.length > 0,
+  });
+
   const handleMutationSuccess = useCallback(
     (msg: string) => {
       setToastMessage(msg);
@@ -321,7 +330,7 @@ export function OwnerCalendar() {
           <CalendarSummary summary={summary} isLoading={isLoading} />
 
           <CalendarFilters
-            grounds={calendar?.grounds ?? []}
+            grounds={venueGrounds}
             selectedGroundIds={filters.selectedGroundIds}
             onGroundIdsChange={filters.setSelectedGroundIds}
             selectedSportIds={filters.selectedSportIds}
@@ -335,6 +344,22 @@ export function OwnerCalendar() {
           />
 
           <CalendarLegend />
+
+          {!isLoading && !isLoadingGrounds && selectedVenueId && venueGrounds.length === 0 && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                This venue does not have any grounds yet. Add a ground first to create bookings or maintenance blocks.
+              </span>
+              {calendar?.canMutate && (
+                <Link
+                  href={`/owner/venues/${selectedVenueId}/grounds/new`}
+                  className="inline-flex items-center rounded-lg bg-amber-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-800"
+                >
+                  + Add Ground
+                </Link>
+              )}
+            </div>
+          )}
 
           {isLoading && !calendar ? (
             <div className="bg-white rounded-xl border border-gray-200 p-16 text-center text-sm text-gray-500">
@@ -401,7 +426,10 @@ export function OwnerCalendar() {
 
       <MaintenanceBlockModal
         open={createMaintOpen}
-        grounds={calendar?.grounds ?? []}
+        grounds={venueGrounds}
+        venueId={selectedVenueId}
+        isLoadingGrounds={isLoadingGrounds}
+        canManageGrounds={calendar?.canMutate ?? false}
         venueTimezone={venueTimezone}
         initialGroundId={maintPrefill.groundId}
         initialDateStr={maintPrefill.dateStr || filters.anchorDate}
@@ -438,8 +466,10 @@ export function OwnerCalendar() {
       <AssistedBookingModal
         open={createBookingOpen}
         tenantId={selectedTenantId}
+        venueId={selectedVenueId}
         venueTimezone={venueTimezone}
-        grounds={calendar?.grounds ?? []}
+        grounds={venueGrounds}
+        isLoadingGrounds={isLoadingGrounds}
         canCreateOwnerCreated={calendar?.canMutate ?? false}
         canCollectOfflinePayments={canCollectOfflinePayments}
         initialDate={filters.anchorDate}

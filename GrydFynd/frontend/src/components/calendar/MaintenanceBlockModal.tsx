@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import Link from 'next/link';
 import { createMaintenanceBlock } from '@/lib/api/maintenance';
 import type { CalendarGround } from '@/types/calendar';
 import { toVenueIsoDateTime } from '@/lib/calendar/timezone';
@@ -8,6 +9,9 @@ import { toVenueIsoDateTime } from '@/lib/calendar/timezone';
 interface MaintenanceBlockModalProps {
   open: boolean;
   grounds: CalendarGround[];
+  venueId?: string;
+  isLoadingGrounds?: boolean;
+  canManageGrounds?: boolean;
   venueTimezone: string;
   initialGroundId?: string;
   initialDateStr: string;
@@ -20,6 +24,9 @@ interface MaintenanceBlockModalProps {
 export function MaintenanceBlockModal({
   open,
   grounds,
+  venueId,
+  isLoadingGrounds = false,
+  canManageGrounds = false,
   venueTimezone,
   initialGroundId,
   initialDateStr,
@@ -37,9 +44,15 @@ export function MaintenanceBlockModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Reset form fields when modal opens, without overwriting selection when
+  // background calendar polling refreshes the `grounds` array reference.
   useEffect(() => {
     if (open) {
-      setGroundId(initialGroundId || grounds[0]?.groundId || '');
+      const preferredGround =
+        initialGroundId && grounds.some((g) => g.groundId === initialGroundId)
+          ? initialGroundId
+          : grounds[0]?.groundId || '';
+      setGroundId(preferredGround);
       setDateStr(initialDateStr);
       setStartTime(initialStartHHmm);
       setEndTime(initialEndHHmm);
@@ -48,7 +61,20 @@ export function MaintenanceBlockModal({
       setError(null);
       setIsSubmitting(false);
     }
-  }, [open, initialGroundId, initialDateStr, initialStartHHmm, initialEndHHmm, grounds]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialGroundId, initialDateStr, initialStartHHmm, initialEndHHmm]);
+
+  // Populate groundId if grounds finish loading after the modal is already open.
+  useEffect(() => {
+    if (!open || grounds.length === 0) return;
+    if (!groundId || !grounds.some((g) => g.groundId === groundId)) {
+      const fallback =
+        initialGroundId && grounds.some((g) => g.groundId === initialGroundId)
+          ? initialGroundId
+          : grounds[0].groundId;
+      setGroundId(fallback);
+    }
+  }, [open, grounds, initialGroundId, groundId]);
 
   const durationMinutes = useMemo(() => {
     if (!startTime || !endTime) return 0;
@@ -134,6 +160,23 @@ export function MaintenanceBlockModal({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4 text-sm">
+          {!isLoadingGrounds && grounds.length === 0 && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
+              <p className="font-medium">
+                No grounds are configured for this venue yet. Add a ground before blocking maintenance slots.
+              </p>
+              {canManageGrounds && venueId && (
+                <Link
+                  href={`/owner/venues/${venueId}/grounds/new`}
+                  onClick={onClose}
+                  className="inline-flex items-center rounded-md bg-amber-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-800"
+                >
+                  + Add Ground
+                </Link>
+              )}
+            </div>
+          )}
+
           <div>
             <label htmlFor="maint-ground" className="block text-xs font-semibold text-gray-700 mb-1">
               Ground / Court
@@ -141,14 +184,21 @@ export function MaintenanceBlockModal({
             <select
               id="maint-ground"
               value={groundId}
+              disabled={grounds.length === 0}
               onChange={(e) => setGroundId(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none disabled:bg-gray-100 disabled:text-gray-500"
             >
-              {grounds.map((g) => (
-                <option key={g.groundId} value={g.groundId}>
-                  {g.name} ({g.sportName})
+              {grounds.length === 0 ? (
+                <option value="">
+                  {isLoadingGrounds ? 'Loading grounds...' : 'No grounds configured for this venue'}
                 </option>
-              ))}
+              ) : (
+                grounds.map((g) => (
+                  <option key={g.groundId} value={g.groundId}>
+                    {g.name} ({g.sportName})
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
@@ -243,7 +293,7 @@ export function MaintenanceBlockModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || grounds.length === 0}
               className="flex-1 rounded-lg bg-red-600 py-2.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
             >
               {isSubmitting ? 'Saving...' : 'Create Maintenance Block'}

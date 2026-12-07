@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import Link from 'next/link';
 import type { CalendarGround } from '@/types/calendar';
 import type {
   AssistedBookingResponse,
@@ -20,8 +21,10 @@ import { formatPaise, formatTimeInZone } from '@/lib/calendar/timezone';
 interface AssistedBookingModalProps {
   open: boolean;
   tenantId: string;
+  venueId?: string;
   venueTimezone: string;
   grounds: CalendarGround[];
+  isLoadingGrounds?: boolean;
   canCreateOwnerCreated: boolean;
   canCollectOfflinePayments: boolean;
   initialDate?: string;
@@ -39,8 +42,10 @@ function generateUuidKey(): string {
 export function AssistedBookingModal({
   open,
   tenantId,
+  venueId,
   venueTimezone,
   grounds,
+  isLoadingGrounds = false,
   canCreateOwnerCreated,
   canCollectOfflinePayments,
   initialDate,
@@ -48,7 +53,10 @@ export function AssistedBookingModal({
   onClose,
   onCreated,
 }: AssistedBookingModalProps) {
-  const activeGrounds = grounds.filter((g) => g.groundStatus === 'ACTIVE');
+  const activeGrounds = useMemo(
+    () => grounds.filter((g) => g.groundStatus === 'ACTIVE'),
+    [grounds]
+  );
   const [groundId, setGroundId] = useState('');
   const [dateStr, setDateStr] = useState(initialDate || new Date().toISOString().slice(0, 10));
   const [slots, setSlots] = useState<PosSlot[]>([]);
@@ -81,7 +89,11 @@ export function AssistedBookingModal({
   useEffect(() => {
     if (!open) return;
     setError(null);
-    setGroundId(initialGroundId || activeGrounds[0]?.groundId || '');
+    const preferredGround =
+      initialGroundId && activeGrounds.some((g) => g.groundId === initialGroundId)
+        ? initialGroundId
+        : activeGrounds[0]?.groundId || '';
+    setGroundId(preferredGround);
     if (initialDate) setDateStr(initialDate);
     setSelectedSlot(null);
     setQuote(null);
@@ -89,8 +101,26 @@ export function AssistedBookingModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialGroundId, initialDate]);
 
+  // Sync groundId if active grounds arrive after the modal opens or change with venue.
   useEffect(() => {
-    if (!open || !tenantId || !groundId || !dateStr) return;
+    if (!open || activeGrounds.length === 0) return;
+    if (!groundId || !activeGrounds.some((g) => g.groundId === groundId)) {
+      const fallback =
+        initialGroundId && activeGrounds.some((g) => g.groundId === initialGroundId)
+          ? initialGroundId
+          : activeGrounds[0].groundId;
+      setGroundId(fallback);
+      setSelectedSlot(null);
+      setQuote(null);
+    }
+  }, [open, activeGrounds, initialGroundId, groundId]);
+
+  useEffect(() => {
+    if (!open || !tenantId || !groundId || !dateStr) {
+      setSlots([]);
+      setLoadingSlots(false);
+      return;
+    }
     let cancelled = false;
     setLoadingSlots(true);
     fetchPosAvailability(tenantId, groundId, dateStr).then((res) => {
@@ -240,23 +270,60 @@ export function AssistedBookingModal({
             </div>
           )}
 
+          {!isLoadingGrounds && activeGrounds.length === 0 && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
+              <p className="font-medium">
+                {grounds.length === 0
+                  ? 'No grounds are configured for this venue yet. Add a ground before creating an assisted booking.'
+                  : 'All grounds in this venue are currently inactive or paused. Activate a ground to accept bookings.'}
+              </p>
+              {canCreateOwnerCreated && venueId && (
+                <Link
+                  href={
+                    grounds.length === 0
+                      ? `/owner/venues/${venueId}/grounds/new`
+                      : `/owner/venues/${venueId}`
+                  }
+                  onClick={onClose}
+                  className="inline-flex items-center rounded-md bg-amber-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-800"
+                >
+                  {grounds.length === 0 ? '+ Add Ground' : 'Manage Grounds'}
+                </Link>
+              )}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Ground</label>
+              <label htmlFor="assisted-booking-ground" className="block text-xs font-semibold text-gray-700 mb-1">
+                Ground
+              </label>
               <select
+                id="assisted-booking-ground"
                 value={groundId}
+                disabled={activeGrounds.length === 0}
                 onChange={(e) => {
                   setGroundId(e.target.value);
                   setSelectedSlot(null);
                   idempotencyKeyRef.current = generateUuidKey();
                 }}
-                className="w-full rounded-lg border border-gray-300 px-2.5 py-2 text-xs"
+                className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-2 text-xs disabled:bg-gray-100 disabled:text-gray-500"
               >
-                {activeGrounds.map((g) => (
-                  <option key={g.groundId} value={g.groundId}>
-                    {g.name} ({g.sportName})
+                {activeGrounds.length === 0 ? (
+                  <option value="">
+                    {isLoadingGrounds
+                      ? 'Loading grounds...'
+                      : grounds.length > 0
+                        ? 'No active grounds available'
+                        : 'No grounds configured'}
                   </option>
-                ))}
+                ) : (
+                  activeGrounds.map((g) => (
+                    <option key={g.groundId} value={g.groundId}>
+                      {g.name} ({g.sportName})
+                    </option>
+                  ))
+                )}
               </select>
             </div>
             <div>
