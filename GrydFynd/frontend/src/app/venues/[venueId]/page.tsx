@@ -111,17 +111,17 @@ export default function VenueDetailPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col min-h-screen bg-slate-50">
       <Header />
-      <main className="flex-1 max-w-5xl mx-auto px-4 py-8 w-full">
+      <main className="flex-1 max-w-5xl mx-auto px-4 py-8 w-full animate-fade-up">
         {/* Cover image */}
-        <div className="relative h-72 rounded-2xl overflow-hidden bg-gradient-to-br from-brand-100 to-brand-200 mb-6">
+        <div className="relative h-72 rounded-2xl overflow-hidden bg-gradient-to-br from-brand-100 to-brand-200 mb-6 shadow-md border border-slate-200/70 group">
           {venue.coverImageUrl && !imgError ? (
             <img
               src={venue.coverImageUrl}
               alt={venue.venueName}
               onError={() => setImgError(true)}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500 ease-out"
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center">
@@ -160,10 +160,10 @@ export default function VenueDetailPage() {
             {/* Amenities */}
             {venue.amenities.length > 0 && (
               <div>
-                <h3 className="font-semibold text-gray-900 mb-2">Amenities</h3>
+                <h3 className="font-semibold text-slate-900 mb-2">Amenities</h3>
                 <div className="flex flex-wrap gap-2">
                   {venue.amenities.map(a => (
-                    <span key={a} className="bg-gray-100 text-gray-600 text-sm px-3 py-1 rounded-full">{a}</span>
+                    <span key={a} className="bg-blue-50 text-blue-700 border border-blue-100 text-sm px-3 py-1 rounded-full font-medium">{a}</span>
                   ))}
                 </div>
               </div>
@@ -172,22 +172,22 @@ export default function VenueDetailPage() {
             {/* Ground selector */}
             {venue.grounds.length > 0 && (
               <div>
-                <h3 className="font-semibold text-gray-900 mb-3">Select a Ground</h3>
+                <h3 className="font-semibold text-slate-900 mb-3">Select a Ground</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {venue.grounds.map(g => (
                     <button
                       key={g.groundId}
                       onClick={() => setSelectedGround(g)}
-                      className={`text-left p-3 rounded-xl border transition-all ${
+                      className={`text-left p-3.5 rounded-xl border transition-all duration-200 ${
                         selectedGround?.groundId === g.groundId
-                          ? 'border-brand-500 bg-brand-50'
-                          : 'border-gray-200 hover:border-brand-300'
+                          ? 'border-brand-500 bg-brand-50 shadow-sm ring-1 ring-brand-500/30'
+                          : 'border-slate-200 bg-white hover:border-brand-300 hover:shadow-sm'
                       }`}
                     >
-                      <div className="font-medium text-sm text-gray-900">{g.name}</div>
-                      <div className="text-xs text-gray-500 mt-0.5">{g.sport} · {g.slotDurationMinutes} min slots</div>
+                      <div className="font-semibold text-sm text-slate-900">{g.name}</div>
+                      <div className="text-xs text-slate-500 mt-0.5">{g.sport} · {g.slotDurationMinutes} min slots</div>
                       {g.startingPriceDisplay && (
-                        <div className="text-xs text-brand-600 font-medium mt-0.5">from {g.startingPriceDisplay}</div>
+                        <div className="text-xs text-brand-700 font-semibold mt-1">from {g.startingPriceDisplay}</div>
                       )}
                     </button>
                   ))}
@@ -198,7 +198,7 @@ export default function VenueDetailPage() {
 
           {/* Right — availability / booking panel */}
           <div>
-            <div className="bg-white rounded-2xl border border-gray-200 p-4 sticky top-20 space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sticky top-20 space-y-4">
               <h3 className="font-semibold text-gray-900">Book a Slot</h3>
 
               {!isAuthenticated && (

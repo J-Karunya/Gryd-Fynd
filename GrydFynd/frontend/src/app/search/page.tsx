@@ -195,17 +195,22 @@ function SearchPageContent() {
   const sportNames = sports.map((s) => s.name);
 
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col min-h-screen bg-slate-50">
       <Header />
-      <main className="flex-1 max-w-7xl mx-auto px-4 py-8 w-full">
-        <h1 className="text-2xl font-bold text-gray-900 mb-4">Find Venues</h1>
+      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full animate-fade-up">
+        <div className="mb-6">
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">Find Venues</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            Search verified turfs, indoor arenas, and sports grounds with real-time slot availability.
+          </p>
+        </div>
         <div className="mb-6 flex gap-3">
           <input
             type="text"
             placeholder="Search venues, sports, locations..."
             value={q}
             onChange={(e) => { setQ(e.target.value); setPage(0); }}
-            className="flex-1 px-4 py-2.5 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm"
+            className="flex-1 px-4 py-3 rounded-xl border border-slate-200 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm text-slate-900 placeholder:text-slate-400 transition-shadow"
           />
         </div>
 
