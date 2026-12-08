@@ -187,6 +187,9 @@ function OwnerRefundsContent() {
   const activeMembership = memberships.find((m) => m.tenantId === selectedTenantId);
   const canEditPolicy =
     activeMembership?.role === 'VENUE_OWNER' || user?.globalRoles?.includes('PLATFORM_ADMIN');
+  const isAdminOrFinance =
+    user?.globalRoles?.includes('PLATFORM_ADMIN') ||
+    user?.globalRoles?.includes('FINANCE_MANAGER');
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-50">
@@ -194,12 +197,16 @@ function OwnerRefundsContent() {
       <main className="flex-grow max-w-6xl w-full mx-auto px-4 py-8 space-y-6">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-gray-200 pb-5">
           <div>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
-              Refunds & Policy Operations
-            </span>
-            <h1 className="text-2xl font-bold text-gray-900 mt-1">Owner Refund Console</h1>
+            <div className="mb-1.5 flex items-center gap-2 text-xs text-gray-500">
+              <Link href="/owner/dashboard" className="text-brand-600 hover:underline font-medium">
+                ← Back to Owner Dashboard
+              </Link>
+              <span>/</span>
+              <span className="font-semibold text-gray-800">Refunds &amp; Policies</span>
+            </div>
+            <h1 className="text-2xl font-bold text-gray-900">Owner Refund Console</h1>
             <p className="text-xs text-gray-500">
-              Review customer cancellations, gateway refund dispatches, offline cash/UPI settlements, and cancellation policy snapshots.
+              Review customer cancellations, gateway refund dispatches, offline cash/UPI settlements, and cancellation policy rules.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -211,7 +218,7 @@ function OwnerRefundsContent() {
               >
                 {memberships.map((m) => (
                   <option key={m.tenantId} value={m.tenantId}>
-                    {m.businessName} ({m.role})
+                    {m.businessName}
                   </option>
                 ))}
               </select>
@@ -223,15 +230,17 @@ function OwnerRefundsContent() {
                 onClick={openPolicyEditor}
                 className="rounded-lg border border-brand-600 bg-white px-3.5 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-50"
               >
-                Configure Cancellation Policy
+                Cancellation Policy
               </button>
             )}
-            <Link
-              href="/admin/finance/reconciliation"
-              className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
-            >
-              Reconciliation Queue
-            </Link>
+            {isAdminOrFinance && (
+              <Link
+                href="/admin/finance/reconciliation"
+                className="rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+              >
+                Reconciliation Queue
+              </Link>
+            )}
           </div>
         </div>
 
@@ -257,7 +266,19 @@ function OwnerRefundsContent() {
             >
               {STATUS_FILTERS.map((s) => (
                 <option key={s || 'ALL'} value={s}>
-                  {s || 'All Statuses'}
+                  {s === ''
+                    ? 'All Statuses'
+                    : s === 'REQUESTED'
+                    ? 'Requested'
+                    : s === 'PROCESSING'
+                    ? 'Processing'
+                    : s === 'PROCESSED'
+                    ? 'Processed'
+                    : s === 'RECONCILIATION_REQUIRED'
+                    ? 'Needs Review'
+                    : s === 'FAILED'
+                    ? 'Failed'
+                    : s}
                 </option>
               ))}
             </select>
@@ -270,10 +291,10 @@ function OwnerRefundsContent() {
               className="rounded-lg border border-gray-300 px-2.5 py-1.5 bg-white"
             >
               <option value="">All Methods</option>
-              <option value="RAZORPAY">RAZORPAY</option>
-              <option value="SIMULATED_GATEWAY">SIMULATED_GATEWAY</option>
-              <option value="CASH">CASH</option>
-              <option value="UPI_OFFLINE">UPI_OFFLINE</option>
+              <option value="RAZORPAY">Razorpay</option>
+              <option value="SIMULATED_GATEWAY">Test Gateway</option>
+              <option value="CASH">Cash</option>
+              <option value="UPI_OFFLINE">UPI (Offline)</option>
             </select>
           </div>
           <button

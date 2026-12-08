@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { BookingSummary } from '@/components/booking/BookingSummary';
@@ -9,10 +10,13 @@ import { BookingStatusBadge } from '@/components/booking/BookingStatusBadge';
 import { CancellationDialog, type CancellationConfirmPayload } from '@/components/booking/CancellationDialog';
 import { RefundStatusTimeline } from '@/components/booking/RefundStatusTimeline';
 import { BookingDocumentsPanel } from '@/components/booking/BookingDocumentsPanel';
+import { OpenGameHostModal } from '@/components/opengame/OpenGameHostModal';
 import { fetchBookingDetail, cancelBooking } from '@/lib/api/bookings';
 import { fetchBookingPaymentStatus } from '@/lib/api/payments';
+import { fetchOpenGameByBookingId } from '@/lib/api/opengames';
 import type { BookingResponse } from '@/types/booking';
 import type { BookingPaymentStatusResponse } from '@/types/payment';
+import type { OpenGameSummary } from '@/types/opengame';
 import { formatPaise } from '@/lib/calendar/timezone';
 import Header from '@/components/ui/Header';
 import Footer from '@/components/ui/Footer';
@@ -24,6 +28,8 @@ function BookingDetailContent() {
 
   const [booking, setBooking] = useState<BookingResponse | null>(null);
   const [paymentStatus, setPaymentStatus] = useState<BookingPaymentStatusResponse | null>(null);
+  const [linkedOpenGame, setLinkedOpenGame] = useState<OpenGameSummary | null>(null);
+  const [showHostGame, setShowHostGame] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isActing, setIsActing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,9 +37,10 @@ function BookingDetailContent() {
 
   const load = useCallback(async () => {
     if (!bookingId) return;
-    const [bRes, pRes] = await Promise.all([
+    const [bRes, pRes, ogRes] = await Promise.all([
       fetchBookingDetail(bookingId),
       fetchBookingPaymentStatus(bookingId),
+      fetchOpenGameByBookingId(bookingId),
     ]);
     if (bRes.ok && bRes.data) {
       setBooking(bRes.data);
@@ -42,6 +49,11 @@ function BookingDetailContent() {
     }
     if (pRes.ok && pRes.data) {
       setPaymentStatus(pRes.data);
+    }
+    if (ogRes.ok && ogRes.data) {
+      setLinkedOpenGame(ogRes.data);
+    } else {
+      setLinkedOpenGame(null);
     }
     setIsLoading(false);
   }, [bookingId]);
@@ -74,9 +86,9 @@ function BookingDetailContent() {
             <div className="mb-6">
               <button
                 onClick={() => router.push('/bookings')}
-                className="text-sm text-green-700 hover:underline"
+                className="text-sm font-medium text-green-700 hover:underline"
               >
-                ← My Bookings
+                ← Back to My Bookings
               </button>
               <h1 className="mt-2 text-2xl font-extrabold text-gray-900">Booking Detail</h1>
             </div>
@@ -140,6 +152,54 @@ function BookingDetailContent() {
                   refreshKey={`${booking.bookingStatus}:${paymentStatus?.paidPaise ?? 0}:${paymentStatus?.refunds?.length ?? 0}`}
                 />
 
+                {booking.bookingStatus === 'CONFIRMED' &&
+                  new Date(booking.endTime).getTime() > Date.now() && (
+                    <div className="rounded-xl border border-brand-200 bg-brand-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      {linkedOpenGame ? (
+                        <>
+                          <div>
+                            <div className="text-xs font-semibold uppercase tracking-wider text-brand-700">
+                              Open Game Active
+                            </div>
+                            <p className="text-sm font-bold text-slate-900 mt-0.5">
+                              {linkedOpenGame.title}
+                            </p>
+                            <p className="text-xs text-slate-600 mt-0.5">
+                              {linkedOpenGame.confirmedCount}/{linkedOpenGame.totalSpots} spots filled
+                              {linkedOpenGame.pendingCount > 0
+                                ? ` · ${linkedOpenGame.pendingCount} pending request(s)`
+                                : ''}
+                            </p>
+                          </div>
+                          <Link
+                            href={`/open-games/${linkedOpenGame.gameId}`}
+                            className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700 text-center"
+                          >
+                            Manage Open Game
+                          </Link>
+                        </>
+                      ) : (
+                        <>
+                          <div>
+                            <div className="text-sm font-bold text-slate-900">
+                              Looking for more players?
+                            </div>
+                            <p className="text-xs text-slate-600 mt-0.5">
+                              Open your confirmed slot so nearby players or small groups can join and split costs.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowHostGame(true)}
+                            className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700 flex-shrink-0"
+                          >
+                            Host Open Game
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+
                 {booking.cancellable && (
                   <button
                     onClick={() => setShowCancel(true)}
@@ -175,13 +235,23 @@ function BookingDetailContent() {
           onConfirm={handleCancel}
           isLoading={isActing}
         />
+
+        <OpenGameHostModal
+          open={showHostGame}
+          booking={booking}
+          onClose={() => setShowHostGame(false)}
+          onCreated={(detail) => {
+            setShowHostGame(false);
+            router.push(`/open-games/${detail.game.gameId}`);
+          }}
+        />
       </div>
   );
 }
 
 export default function BookingDetailPage() {
   return (
-    <ProtectedRoute>
+    <ProtectedRoute allowedRoles={['CUSTOMER']}>
       <BookingDetailContent />
     </ProtectedRoute>
   );

@@ -105,7 +105,7 @@ export function CalendarMonthView({
                 </span>
                 {stats.maintenance > 0 && (
                   <span className="text-[10px] font-bold text-red-700 bg-red-50 border border-red-200 px-1.5 py-0.5 rounded">
-                    🔧 {stats.maintenance}
+                    {stats.maintenance} Maint.
                   </span>
                 )}
               </div>
@@ -113,12 +113,12 @@ export function CalendarMonthView({
               <div className="space-y-1 mt-2 w-full">
                 {stats.confirmed > 0 && (
                   <div className="text-[11px] font-semibold bg-emerald-100 text-emerald-800 rounded px-1.5 py-0.5 truncate">
-                    ✓ {stats.confirmed} Confirmed
+                    {stats.confirmed} Confirmed
                   </div>
                 )}
                 {stats.held > 0 && (
                   <div className="text-[11px] font-semibold bg-amber-100 text-amber-800 rounded px-1.5 py-0.5 truncate">
-                    ⏳ {stats.held} Held
+                    {stats.held} Held
                   </div>
                 )}
                 {stats.pending > 0 && (

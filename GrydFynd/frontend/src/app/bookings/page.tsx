@@ -18,9 +18,11 @@ function formatDate(iso: string, timezone?: string | null): string {
 }
 
 function BookingRow({ booking }: { booking: BookingResponse }) {
+  const needsCheckout =
+    booking.bookingStatus === 'HELD' || booking.bookingStatus === 'PAYMENT_PENDING';
   return (
     <Link
-      href={`/checkout/${booking.bookingId}`}
+      href={needsCheckout ? `/checkout/${booking.bookingId}` : `/bookings/${booking.bookingId}`}
       className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-5 py-4 shadow-sm hover:border-green-400 hover:shadow-md transition-all"
     >
       <div className="space-y-1 flex-1 min-w-0">
@@ -71,10 +73,27 @@ function BookingsContent() {
       <main className="flex-1 py-8">
         <div className="mx-auto max-w-2xl px-4 sm:px-6">
           <div className="mb-6">
-            <h1 className="text-2xl font-extrabold text-gray-900">My Bookings</h1>
-            {data && (
-              <p className="text-sm text-gray-500 mt-1">{data.totalElements} total booking(s)</p>
-            )}
+            <div className="mb-2 flex items-center gap-2 text-xs text-gray-500">
+              <Link href="/search" className="text-green-700 hover:underline font-medium">
+                ← Back to Find Venues
+              </Link>
+              <span>/</span>
+              <span className="font-semibold text-gray-800">My Bookings</span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h1 className="text-2xl font-extrabold text-gray-900">My Bookings</h1>
+                {data && (
+                  <p className="text-sm text-gray-500 mt-1">{data.totalElements} total booking(s)</p>
+                )}
+              </div>
+              <Link
+                href="/open-games"
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Open Games
+              </Link>
+            </div>
           </div>
 
           {isLoading ? (
@@ -135,7 +154,7 @@ function BookingsContent() {
 
 export default function BookingsPage() {
   return (
-    <ProtectedRoute>
+    <ProtectedRoute allowedRoles={['CUSTOMER']}>
       <BookingsContent />
     </ProtectedRoute>
   );

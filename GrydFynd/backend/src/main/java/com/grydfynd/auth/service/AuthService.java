@@ -55,12 +55,32 @@ public class AuthService {
             throw new DuplicateResourceException("An account with this email already exists");
         }
 
+        RoleType targetRole = resolveRegistrationRole(request.getAccountRole());
+
         String passwordHash = passwordEncoder.encode(request.getPassword());
         User user = new User(normalizedEmail, request.getFullName().trim(), passwordHash);
-        user.getGlobalRoles().add(RoleType.CUSTOMER);
+        user.getGlobalRoles().clear();
+        user.getGlobalRoles().add(targetRole);
+
+        if (request.getPhone() != null && !request.getPhone().isBlank()) {
+            user.setPhone(request.getPhone().trim());
+        }
 
         User savedUser = userRepository.save(user);
         return mapToUserSummary(savedUser);
+    }
+
+    private RoleType resolveRegistrationRole(String requestedRole) {
+        if (requestedRole == null || requestedRole.isBlank()) {
+            return RoleType.CUSTOMER;
+        }
+        String normalized = requestedRole.trim().toUpperCase();
+        return switch (normalized) {
+            case "CUSTOMER", "PLAYER" -> RoleType.CUSTOMER;
+            case "VENUE_OWNER", "OWNER", "TURF_OWNER" -> RoleType.VENUE_OWNER;
+            default -> throw new IllegalArgumentException(
+                    "Invalid account role. Choose either Player or Turf Owner.");
+        };
     }
 
     @Transactional

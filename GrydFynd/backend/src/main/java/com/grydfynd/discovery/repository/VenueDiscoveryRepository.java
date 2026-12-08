@@ -396,7 +396,7 @@ public class VenueDiscoveryRepository {
         params.addValue("hasLocationFilter", hasLocation, Types.BOOLEAN);
         params.addValue("lat", hasLocation ? req.getLatitude() : null, Types.DOUBLE);
         params.addValue("lng", hasLocation ? req.getLongitude() : null, Types.DOUBLE);
-        params.addValue("radiusMeters", hasLocation ? req.getRadiusKm() * 1000.0 : null, Types.DOUBLE);
+        params.addValue("radiusMeters", (hasLocation && req.getRadiusKm() != null) ? req.getRadiusKm() * 1000.0 : null, Types.DOUBLE);
         params.addValue("maxPricePaise", req.getMaxPricePaise(), Types.INTEGER);
         params.addValue("minPricePaise", req.getMinPricePaise(), Types.INTEGER);
         params.addValue("hasAmenityFilter", hasAmenityFilter, Types.BOOLEAN);

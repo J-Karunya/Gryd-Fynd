@@ -9,6 +9,7 @@ import { Venue } from '@/types/venue';
 import { TenantMembership } from '@/types/auth';
 import Header from '@/components/ui/Header';
 import Footer from '@/components/ui/Footer';
+import { BuildingVenueIcon, MapPinIcon, PhoneIcon } from '@/components/ui/Icons';
 
 function VenuesContent() {
   const { user } = useAuth();
@@ -94,8 +95,8 @@ function VenuesContent() {
             <div className="py-16 text-center text-sm text-gray-400">Loading venues...</div>
           ) : venues.length === 0 ? (
             <div className="bg-white border border-dashed border-gray-300 rounded-xl p-12 text-center">
-              <div className="w-12 h-12 bg-brand-50 text-brand-600 rounded-full flex items-center justify-center mx-auto mb-3 font-bold text-lg">
-                🏟️
+              <div className="w-12 h-12 bg-brand-50 text-brand-600 rounded-full flex items-center justify-center mx-auto mb-3">
+                <BuildingVenueIcon className="w-6 h-6" />
               </div>
               <h3 className="text-base font-semibold text-gray-900">No Venues Created Yet</h3>
               <p className="text-xs text-gray-500 max-w-sm mx-auto mt-1 mb-6">
@@ -137,11 +138,13 @@ function VenuesContent() {
 
                     <div className="mt-4 pt-3 border-t border-gray-100 space-y-1.5 text-xs text-gray-600">
                       <p className="flex items-center gap-1.5">
-                        <span className="text-gray-400">📍</span> {venue.addressLine1}, {venue.city}
+                        <MapPinIcon className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
+                        <span>{venue.addressLine1}, {venue.city}</span>
                       </p>
                       {venue.contactPhone && (
                         <p className="flex items-center gap-1.5">
-                          <span className="text-gray-400">📞</span> {venue.contactPhone}
+                          <PhoneIcon className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
+                          <span>{venue.contactPhone}</span>
                         </p>
                       )}
                     </div>

@@ -38,29 +38,21 @@ function StaffDashboardContent() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
-              Staff Ground Terminal (POS)
+              Staff Operations
             </span>
             <h1 className="text-2xl font-bold text-gray-900 mt-1">
-              {staffMembership?.businessName || 'Ground Operations Terminal'}
+              {staffMembership?.businessName || 'Daily Operations'}
             </h1>
             <p className="text-xs text-gray-500">
-              Logged in as: {user?.fullName} ({staffMembership?.role || 'Staff'})
+              Manage walk-in bookings, player check-ins, and daily collections.
             </p>
           </div>
-          <div className="flex items-center gap-2.5">
-            <Link
-              href="/staff/pos"
-              className="px-4 py-2 rounded-lg bg-brand-600 text-xs font-semibold text-white hover:bg-brand-700"
-            >
-              + Open POS Booking
-            </Link>
-            <Link
-              href="/account"
-              className="px-3.5 py-2 text-xs font-medium text-gray-600 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
-            >
-              My Account
-            </Link>
-          </div>
+          <Link
+            href="/staff/pos"
+            className="px-4 py-2 rounded-lg bg-brand-600 text-xs font-semibold text-white hover:bg-brand-700"
+          >
+            + New Walk-in Booking
+          </Link>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -68,27 +60,27 @@ function StaffDashboardContent() {
             href="/staff/pos"
             className="bg-white p-5 rounded-xl border border-gray-200 hover:border-brand-500 shadow-xs transition block"
           >
-            <h2 className="text-base font-bold text-gray-900">1. Quick Walk-In / Phone POS</h2>
+            <h2 className="text-base font-bold text-gray-900">Walk-in &amp; Phone Booking</h2>
             <p className="text-xs text-gray-600 mt-1">
-              Acquire confirmed reservations across Walk-In, Phone, WhatsApp, and manual External sources.
+              Book slots immediately for walk-in, phone, WhatsApp, or external players.
             </p>
           </Link>
           <Link
             href="/staff/bookings"
             className="bg-white p-5 rounded-xl border border-gray-200 hover:border-brand-500 shadow-xs transition block"
           >
-            <h2 className="text-base font-bold text-gray-900">2. Booking History & Receipts</h2>
+            <h2 className="text-base font-bold text-gray-900">All Bookings &amp; Receipts</h2>
             <p className="text-xs text-gray-600 mt-1">
-              Search facility bookings, inspect balances, collect Cash/UPI balances, and print acknowledgements.
+              Search facility bookings, collect Cash/UPI balances, and print receipts.
             </p>
           </Link>
           <Link
             href="/staff/calendar"
             className="bg-white p-5 rounded-xl border border-gray-200 hover:border-brand-500 shadow-xs transition block"
           >
-            <h2 className="text-base font-bold text-gray-900">3. Live Ground Calendar</h2>
+            <h2 className="text-base font-bold text-gray-900">Ground Calendar</h2>
             <p className="text-xs text-gray-600 mt-1">
-              View real-time synchronized multi-ground bookings, holds, and maintenance blocks.
+              View live bookings, holds, and maintenance blocks across all courts.
             </p>
           </Link>
         </div>

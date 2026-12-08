@@ -13,14 +13,14 @@ export const STATUS_STYLES: Record<
     border: 'border-emerald-400 border-l-4 border-l-emerald-600',
     text: 'text-emerald-950',
     label: 'Confirmed',
-    icon: '✓',
+    icon: '',
   },
   HELD: {
     bg: 'bg-amber-50 hover:bg-amber-100',
     border: 'border-amber-400 border-l-4 border-l-amber-500',
     text: 'text-amber-950',
     label: 'Hold Active',
-    icon: '⏳',
+    icon: '',
   },
   PAYMENT_PENDING: {
     bg: 'bg-blue-50 hover:bg-blue-100',
@@ -34,21 +34,21 @@ export const STATUS_STYLES: Record<
     border: 'border-red-300 border-l-4 border-l-red-600',
     text: 'text-red-950',
     label: 'Maintenance',
-    icon: '🔧',
+    icon: '',
   },
   CANCELLED: {
     bg: 'bg-gray-100/90 hover:bg-gray-200/80',
     border: 'border-gray-300 border-l-4 border-l-gray-400',
     text: 'text-gray-600 line-through decoration-gray-400',
     label: 'Cancelled',
-    icon: '✕',
+    icon: '',
   },
   EXPIRED: {
     bg: 'bg-slate-100/90 hover:bg-slate-200/80',
     border: 'border-slate-300 border-l-4 border-l-slate-400',
     text: 'text-slate-600',
     label: 'Expired',
-    icon: '⏱',
+    icon: '',
   },
 };
 

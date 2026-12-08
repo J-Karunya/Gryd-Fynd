@@ -389,10 +389,7 @@ function GroundDetailContent() {
                         </td>
                         <td className="py-3 px-3">
                           <span className="font-bold text-gray-900 text-sm">
-                            ₹{(r.pricePaise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                          </span>
-                          <span className="block text-[10px] text-gray-400 font-mono">
-                            {r.pricePaise} paise
+                            ₹{(r.pricePaise / 100).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
                           </span>
                         </td>
                         <td className="py-3 px-3 text-gray-600">{r.priority}</td>

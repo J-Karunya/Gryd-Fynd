@@ -150,7 +150,7 @@ export function CalendarToolbar({
               disabled={!selectedVenueId}
               className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-700 shadow-xs disabled:opacity-50"
             >
-              <span>🔧 + Add Maintenance</span>
+              <span>+ Add Maintenance</span>
             </button>
           )}
         </div>

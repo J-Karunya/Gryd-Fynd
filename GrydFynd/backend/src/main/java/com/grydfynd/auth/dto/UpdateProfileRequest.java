@@ -1,5 +1,6 @@
 package com.grydfynd.auth.dto;
 
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public class UpdateProfileRequest {
@@ -7,7 +8,7 @@ public class UpdateProfileRequest {
     @Size(min = 2, max = 100, message = "Full name must be between 2 and 100 characters")
     private String fullName;
 
-    @Size(max = 20, message = "Phone must be at most 20 characters")
+    @Pattern(regexp = "^$|^[0-9]{10}$", message = "Phone number must be exactly 10 digits")
     private String phone;
 
     public UpdateProfileRequest() {}

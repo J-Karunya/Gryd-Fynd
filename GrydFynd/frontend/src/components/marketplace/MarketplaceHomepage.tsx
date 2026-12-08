@@ -11,23 +11,13 @@ import {
   VenueSummaryDto,
 } from '@/lib/api/discovery';
 import VenueCard from './VenueCard';
-
-const SPORT_ICONS: Record<string, string> = {
-  football: '⚽',
-  cricket: '🏏',
-  badminton: '🏸',
-  basketball: '🏀',
-  tennis: '🎾',
-  volleyball: '🏐',
-  swimming: '🏊',
-  pickleball: '🏓',
-  'table tennis': '🏓',
-  squash: '🎱',
-};
-
-function getSportIcon(sportName: string): string {
-  return SPORT_ICONS[sportName.toLowerCase()] || '🏅';
-}
+import {
+  BuildingVenueIcon,
+  CalendarIcon,
+  SearchIcon,
+  ShieldCheckIcon,
+  SportBadgeIcon,
+} from '@/components/ui/Icons';
 
 export default function MarketplaceHomepage() {
   const router = useRouter();
@@ -73,41 +63,40 @@ export default function MarketplaceHomepage() {
 
   return (
     <div className="bg-slate-50">
-      {/* ─── Hero Section ─── */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-brand-700 via-brand-800 to-slate-900 text-white py-20 sm:py-24 px-4">
+      {/* Hero Section */}
+      <section className="relative overflow-hidden bg-slate-900 text-white py-20 sm:py-24 px-4">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-25"
-          style={{
-            backgroundImage:
-              'radial-gradient(circle at 18% 25%, #4ade80 0%, transparent 45%), radial-gradient(circle at 82% 20%, #3b82f6 0%, transparent 40%)',
-          }}
+          className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-25"
+          style={{ backgroundImage: "url('/images/arena-multisport.jpg')" }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-900/80 to-slate-950/90"
         />
         <div className="relative max-w-4xl mx-auto text-center animate-fade-up">
-          <div className="inline-flex items-center gap-2 rounded-full bg-white/10 backdrop-blur-sm border border-white/20 px-3.5 py-1.5 text-xs font-semibold text-brand-100 mb-6">
-            <span className="h-2 w-2 rounded-full bg-brand-400 animate-pulse" />
-            Real-time slot availability across India
-          </div>
-
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-white mb-5 leading-tight tracking-tight">
-            Book Sports Venues,<br />
-            <span className="text-brand-300">Instantly</span>
+            Book Sports Venues,{' '}
+            <span className="text-brand-400">On Your Schedule</span>
           </h1>
 
-          <p className="text-brand-100/90 text-base sm:text-lg max-w-2xl mx-auto mb-9 leading-relaxed">
-            Discover floodlit football turfs, box cricket arenas, and indoor badminton courts near you with guaranteed zero double bookings.
+          <p className="text-slate-300 text-base sm:text-lg max-w-2xl mx-auto mb-9 leading-relaxed">
+            Find football turfs, box cricket nets, badminton courts, and swimming lanes across India with live slot pricing and instant confirmation.
           </p>
 
-          {/* Elevated Search Bar */}
-          <div className="bg-white/95 backdrop-blur-md rounded-2xl p-3 flex flex-col sm:flex-row gap-2.5 shadow-2xl shadow-slate-950/25 max-w-3xl mx-auto border border-white/60">
-            <input
-              type="text"
-              placeholder="Search venues, turfs, or sports..."
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-              className="flex-1 px-4 py-3 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm text-slate-900 placeholder:text-slate-400 transition-shadow"
-            />
+          {/* Search Bar */}
+          <div className="bg-white rounded-2xl p-2.5 flex flex-col sm:flex-row gap-2.5 shadow-2xl shadow-black/30 max-w-3xl mx-auto border border-slate-200/80">
+            <div className="relative flex-1 flex items-center">
+              <SearchIcon className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Search venues, turfs, or sports..."
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm text-slate-900 placeholder:text-slate-400 transition-shadow"
+              />
+            </div>
             <select
               value={city}
               onChange={(e) => setCity(e.target.value)}
@@ -128,40 +117,16 @@ export default function MarketplaceHomepage() {
               Search Venues
             </button>
           </div>
-
-          {/* Smooth section quick links */}
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3 text-xs font-medium text-brand-100">
-            {sports.length > 0 && (
-              <a
-                href="#browse-sports"
-                className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 transition-all"
-              >
-                Browse by Sport ↓
-              </a>
-            )}
-            <a
-              href="#venues-near-you"
-              className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 transition-all"
-            >
-              Featured Venues ↓
-            </a>
-            <a
-              href="#how-it-works"
-              className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 transition-all"
-            >
-              How It Works ↓
-            </a>
-          </div>
         </div>
       </section>
 
-      {/* ─── Browse by Sport ─── */}
+      {/* Browse by Sport */}
       {sports.length > 0 && (
         <section id="browse-sports" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 scroll-mt-20">
           <div className="flex items-end justify-between mb-6">
             <div>
               <h2 className="text-2xl font-bold text-slate-900">Browse by Sport</h2>
-              <p className="text-sm text-slate-500 mt-1">Jump straight into live availability for your favorite game.</p>
+              <p className="text-sm text-slate-500 mt-1">Select a sport to view nearby courts and available timings.</p>
             </div>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
@@ -170,12 +135,12 @@ export default function MarketplaceHomepage() {
                 key={sport.id}
                 type="button"
                 onClick={() => handleSportClick(sport.name)}
-                className="group flex flex-col items-center gap-2.5 p-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:border-brand-300 hover:shadow-md hover:-translate-y-1 transition-all duration-200"
+                className="group flex items-center gap-3 p-4 bg-white rounded-xl border border-slate-200/80 shadow-sm hover:border-brand-400 hover:shadow-md transition-all duration-200 text-left"
               >
-                <span className="text-3xl group-hover:scale-110 transition-transform duration-200">
-                  {getSportIcon(sport.name)}
+                <span className="w-10 h-10 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center flex-shrink-0 group-hover:bg-brand-600 group-hover:text-white transition-colors">
+                  <SportBadgeIcon sportName={sport.name} className="w-5 h-5" />
                 </span>
-                <span className="text-sm font-semibold text-slate-700 group-hover:text-brand-700 transition-colors">
+                <span className="text-sm font-semibold text-slate-800 group-hover:text-brand-700 transition-colors">
                   {sport.name}
                 </span>
               </button>
@@ -184,16 +149,16 @@ export default function MarketplaceHomepage() {
         </section>
       )}
 
-      {/* ─── Featured Venues ─── */}
-      <section id="venues-near-you" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 pb-16 scroll-mt-20">
+      {/* Featured Venues */}
+      <section id="venues-near-you" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-16 scroll-mt-20">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h2 className="text-2xl font-bold text-slate-900">Venues Near You</h2>
-            <p className="text-sm text-slate-500 mt-1">Verified arenas ready for instant booking.</p>
+            <h2 className="text-2xl font-bold text-slate-900">Featured Venues</h2>
+            <p className="text-sm text-slate-500 mt-1">Explore active turfs and courts ready to book.</p>
           </div>
           <Link
             href="/search"
-            className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-700 font-semibold text-sm transition-colors"
+            className="inline-flex items-center gap-1 text-brand-700 hover:text-brand-800 font-semibold text-sm transition-colors"
           >
             <span>View all</span>
             <span aria-hidden="true">→</span>
@@ -214,74 +179,73 @@ export default function MarketplaceHomepage() {
           </div>
         ) : (
           <div className="bg-white rounded-2xl border border-slate-200 text-center py-16 px-4 text-slate-400">
-            <span className="text-5xl">🏟️</span>
-            <p className="mt-4 text-lg font-medium text-slate-600">No venues available yet</p>
-            <p className="text-sm text-slate-400 mt-1">Check back soon as more venues join GrydFynd!</p>
+            <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
+              <BuildingVenueIcon className="w-6 h-6" />
+            </div>
+            <p className="mt-4 text-lg font-medium text-slate-700">No venues available yet</p>
+            <p className="text-sm text-slate-500 mt-1">New sports facilities are being added regularly.</p>
           </div>
         )}
       </section>
 
-      {/* ─── How It Works ─── */}
-      <section id="how-it-works" className="bg-white border-y border-slate-200/80 py-16 px-4 scroll-mt-20">
-        <div className="max-w-5xl mx-auto text-center">
-          <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200/80 mb-3">
-            Simple &amp; Reliable
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-10">How It Works</h2>
+      {/* How It Works */}
+      <section id="how-it-works" className="bg-white border-y border-slate-200/80 py-14 px-4 scroll-mt-20">
+        <div className="max-w-5xl mx-auto">
+          <div className="text-center mb-10">
+            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">How Booking Works</h2>
+            <p className="text-sm text-slate-500 mt-1.5">From finding a court to stepping onto the pitch.</p>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {[
               {
-                icon: '🔍',
-                title: 'Search & Compare',
-                desc: 'Find sports facilities near you filtered by sport, city, amenities, and live slot availability.',
-                badge: 'bg-brand-50 text-brand-700 border-brand-200/70',
+                Icon: SearchIcon,
+                title: 'Search & Filter',
+                desc: 'Filter venues by sport, city, play date, amenities, and exact slot pricing.',
               },
               {
-                icon: '📅',
-                title: 'Reserve Instantly',
-                desc: 'Lock your preferred time slot with authoritative inventory checks and zero double bookings.',
-                badge: 'bg-blue-50 text-blue-700 border-blue-200/70',
+                Icon: CalendarIcon,
+                title: 'Pick Your Slot',
+                desc: 'Check live ground availability and lock in your preferred time window.',
               },
               {
-                icon: '🏃',
-                title: 'Show Up & Play',
-                desc: 'Get instant confirmation receipts, calendar sync, and seamless venue check-in.',
-                badge: 'bg-brand-50 text-brand-700 border-brand-200/70',
+                Icon: ShieldCheckIcon,
+                title: 'Confirm & Play',
+                desc: 'Pay securely via UPI, card, or netbanking and receive an instant booking receipt.',
               },
-            ].map((step, idx) => (
-              <div
-                key={step.title}
-                className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-6 text-left hover:bg-white hover:shadow-md hover:border-brand-200 transition-all duration-300"
-              >
-                <div className="flex items-center justify-between mb-4">
-                  <span className={`inline-flex items-center justify-center w-11 h-11 rounded-xl border text-xl ${step.badge}`}>
-                    {step.icon}
-                  </span>
-                  <span className="text-xs font-bold text-slate-400">0{idx + 1}</span>
+            ].map((step) => {
+              const StepIcon = step.Icon;
+              return (
+                <div
+                  key={step.title}
+                  className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-6 text-left"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-brand-50 text-brand-700 border border-brand-200/70 flex items-center justify-center mb-4">
+                    <StepIcon className="w-5 h-5" />
+                  </div>
+                  <h3 className="font-bold text-slate-900 text-base mb-1.5">{step.title}</h3>
+                  <p className="text-sm text-slate-600 leading-relaxed">{step.desc}</p>
                 </div>
-                <h3 className="font-bold text-slate-900 text-base mb-1.5">{step.title}</h3>
-                <p className="text-sm text-slate-600 leading-relaxed">{step.desc}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* ─── Partner CTA Banner ─── */}
+      {/* Partner CTA Banner */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-        <div className="rounded-3xl bg-gradient-to-r from-brand-600 via-brand-700 to-blue-700 p-8 sm:p-10 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
+        <div className="rounded-2xl bg-slate-900 p-8 sm:p-10 text-white shadow-lg flex flex-col md:flex-row items-center justify-between gap-6 border border-slate-800">
           <div className="max-w-xl text-center md:text-left">
             <h2 className="text-2xl sm:text-3xl font-bold text-white">Own or manage a sports venue?</h2>
-            <p className="text-brand-100 text-sm sm:text-base mt-2">
-              Manage grounds, dynamic pricing, live multi-channel POS bookings, refunds, and financial ledgers from one unified dashboard.
+            <p className="text-slate-300 text-sm sm:text-base mt-2">
+              Manage grounds, dynamic pricing, walk-in bookings, refunds, and payouts from one partner workspace.
             </p>
           </div>
           <div className="flex flex-wrap gap-3 flex-shrink-0">
             <Link
-              href="/owner/onboarding"
-              className="inline-flex items-center justify-center px-6 py-3 rounded-xl bg-white text-brand-700 font-semibold text-sm hover:bg-brand-50 shadow-sm transition-all hover:-translate-y-0.5"
+              href="/register?role=owner"
+              className="btn-primary px-6 py-3 rounded-xl text-sm"
             >
-              Partner With Us →
+              List Your Venue →
             </Link>
           </div>
         </div>
