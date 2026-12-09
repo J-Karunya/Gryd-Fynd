@@ -9,6 +9,7 @@ import { fetchVenueGrounds } from '@/lib/api/grounds';
 import { Venue, Ground, OperatingHours, VenueStatus } from '@/types/venue';
 import Header from '@/components/ui/Header';
 import Footer from '@/components/ui/Footer';
+import { ClockIcon, PhoneIcon } from '@/components/ui/Icons';
 
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -150,7 +151,7 @@ function VenueDetailContent() {
               </span>
             </div>
             <p className="text-xs text-gray-500 mt-0.5">
-              Slug: <span className="font-mono">{venue.slug}</span> | Facility: {venue.tenantBusinessName}
+              Facility: {venue.tenantBusinessName}
             </p>
           </div>
 
@@ -160,22 +161,16 @@ function VenueDetailContent() {
               onChange={(e) => handleStatusChange(e.target.value as VenueStatus)}
               className="bg-white border border-gray-300 text-xs rounded-lg px-2.5 py-2 font-medium text-gray-700 shadow-sm"
             >
-              <option value="ACTIVE">ACTIVE</option>
-              <option value="MAINTENANCE">MAINTENANCE</option>
-              <option value="INACTIVE">INACTIVE</option>
-              <option value="DRAFT">DRAFT</option>
+              <option value="ACTIVE">Active</option>
+              <option value="MAINTENANCE">Maintenance</option>
+              <option value="INACTIVE">Inactive</option>
+              <option value="DRAFT">Draft</option>
             </select>
-            <Link
-              href="/owner/calendar"
-              className="bg-brand-600 text-white text-xs px-3.5 py-2 rounded-lg font-medium hover:bg-brand-700 shadow-sm"
-            >
-              🗓️ Unified Calendar
-            </Link>
             <Link
               href={`/owner/venues/${venue.id}/availability`}
               className="bg-green-600 text-white text-xs px-3.5 py-2 rounded-lg font-medium hover:bg-green-700 shadow-sm"
             >
-              📅 View Availability
+              Preview Slots
             </Link>
             <Link
               href={`/owner/venues/${venue.id}/edit`}
@@ -197,9 +192,17 @@ function VenueDetailContent() {
               {venue.city}, {venue.state} — {venue.postalCode}
             </p>
             <div className="mt-4 pt-3 border-t border-gray-100 flex flex-wrap gap-4 text-xs text-gray-600">
-              {venue.contactPhone && <span>📞 {venue.contactPhone}</span>}
-              {venue.contactEmail && <span>✉️ {venue.contactEmail}</span>}
-              <span>🕒 Timezone: {venue.timezone}</span>
+              {venue.contactPhone && (
+                <span className="inline-flex items-center gap-1.5">
+                  <PhoneIcon className="w-3.5 h-3.5 text-gray-400" />
+                  {venue.contactPhone}
+                </span>
+              )}
+              {venue.contactEmail && <span>{venue.contactEmail}</span>}
+              <span className="inline-flex items-center gap-1.5">
+                <ClockIcon className="w-3.5 h-3.5 text-gray-400" />
+                Timezone: {venue.timezone}
+              </span>
             </div>
           </div>
 

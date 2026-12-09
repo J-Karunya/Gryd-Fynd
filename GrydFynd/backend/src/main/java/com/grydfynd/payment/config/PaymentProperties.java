@@ -53,9 +53,13 @@ public class PaymentProperties {
                     "Production refund execution requires gateway to be enabled.");
         }
         if (gatewayEnabled) {
-            if (isBlank(razorpay.getKeyId()) || isBlank(razorpay.getKeySecret()) || isBlank(razorpay.getWebhookSecret())) {
+            if (isBlank(razorpay.getKeyId()) || isBlank(razorpay.getKeySecret())) {
                 throw new IllegalStateException(
-                        "Online payment gateway is enabled, but Razorpay credentials (key-id, key-secret, webhook-secret) are incomplete.");
+                        "Online payment gateway is enabled, but Razorpay credentials (key-id, key-secret) are incomplete.");
+            }
+            if (prodProfile && isBlank(razorpay.getWebhookSecret())) {
+                throw new IllegalStateException(
+                        "Production Razorpay gateway requires webhook-secret to be configured.");
             }
         }
     }

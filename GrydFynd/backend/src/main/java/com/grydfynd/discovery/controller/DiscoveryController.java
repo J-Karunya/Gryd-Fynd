@@ -47,7 +47,7 @@ public class DiscoveryController {
             @RequestParam(required = false) String sport,
             @RequestParam(required = false) Double latitude,
             @RequestParam(required = false) Double longitude,
-            @RequestParam(required = false, defaultValue = "25.0") Double radiusKm,
+            @RequestParam(required = false) Double radiusKm,
             @RequestParam(required = false) Integer minPricePaise,
             @RequestParam(required = false) Integer maxPricePaise,
             @RequestParam(required = false) List<UUID> amenityIds,

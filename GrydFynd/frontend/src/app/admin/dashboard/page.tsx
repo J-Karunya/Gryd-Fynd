@@ -21,7 +21,7 @@ function AdminDashboardContent() {
             </span>
             <h1 className="text-2xl font-bold text-gray-900 mt-1">GrydFynd Platform Administration</h1>
             <p className="text-xs text-gray-500">
-              Admin: {user?.fullName} ({user?.email})
+              Signed in as {user?.fullName} ({user?.email})
             </p>
           </div>
           <Link
@@ -33,30 +33,38 @@ function AdminDashboardContent() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
-          <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
-            <span className="text-xs font-semibold text-gray-400 uppercase">Total Roles</span>
-            <p className="text-2xl font-bold text-gray-900 mt-1">9 Seeded</p>
-            <span className="text-[11px] text-gray-500">Platform & Tenant Roles</span>
-          </div>
+          <Link
+            href="/admin/finance/trial-balance"
+            className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm hover:border-blue-400 transition-colors"
+          >
+            <span className="text-xs font-semibold text-gray-400 uppercase">Accounting</span>
+            <p className="text-lg font-bold text-gray-900 mt-1">Ledger &amp; Trial Balance</p>
+            <span className="text-xs text-blue-600 mt-1 inline-block">Review integrity →</span>
+          </Link>
 
-          <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
-            <span className="text-xs font-semibold text-gray-400 uppercase">Tenant Isolation</span>
-            <p className="text-2xl font-bold text-emerald-600 mt-1">Strict RBAC</p>
-            <span className="text-[11px] text-gray-500">Cross-tenant queries blocked</span>
-          </div>
+          <Link
+            href="/admin/finance/reconciliation"
+            className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm hover:border-blue-400 transition-colors"
+          >
+            <span className="text-xs font-semibold text-gray-400 uppercase">Payments</span>
+            <p className="text-lg font-bold text-gray-900 mt-1">Reconciliation Cases</p>
+            <span className="text-xs text-blue-600 mt-1 inline-block">Inspect cases →</span>
+          </Link>
 
-          <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
-            <span className="text-xs font-semibold text-gray-400 uppercase">Token Security</span>
-            <p className="text-2xl font-bold text-brand-600 mt-1">HMAC-SHA256</p>
-            <span className="text-[11px] text-gray-500">15m Access / 7d Hashed Refresh</span>
-          </div>
+          <Link
+            href="/admin/finance/posting-review"
+            className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm hover:border-blue-400 transition-colors"
+          >
+            <span className="text-xs font-semibold text-gray-400 uppercase">Operations</span>
+            <p className="text-lg font-bold text-gray-900 mt-1">Posting Queue</p>
+            <span className="text-xs text-blue-600 mt-1 inline-block">View pending events →</span>
+          </Link>
         </div>
 
         <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-          <h2 className="text-base font-semibold text-gray-900 mb-2">Phase 2 Verification Complete</h2>
+          <h2 className="text-base font-semibold text-gray-900 mb-2">Platform Security &amp; Access Control</h2>
           <p className="text-sm text-gray-600">
-            The platform foundation enforces role-based access control across all global and tenant tiers.
-            Only authorized platform admins have access to cross-facility moderation and compliance logs.
+            Role-based access control is enforced across all player, facility partner, staff, and financial operations.
           </p>
         </div>
       </main>

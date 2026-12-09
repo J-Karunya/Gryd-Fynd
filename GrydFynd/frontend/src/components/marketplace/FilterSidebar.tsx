@@ -1,73 +1,77 @@
 'use client';
 
-import React from 'react';
-import { AmenityDto, SortMode } from '@/lib/api/discovery';
+import React, { useState } from 'react';
+import { AmenityDto } from '@/lib/api/discovery';
+import { MapPinIcon } from '@/components/ui/Icons';
 
 interface FilterSidebarProps {
   city: string;
   sport: string;
-  maxPricePaise: string;
+  minPriceRupees: string;
+  maxPriceRupees: string;
   selectedAmenityIds: string[];
   date: string;
-  startTime: string;
-  endTime: string;
   hasLocation: boolean;
   radiusKm: string;
   locationError: string;
-  sort: SortMode;
   cities: string[];
   sports: string[];
   amenities: AmenityDto[];
   onCityChange: (v: string) => void;
   onSportChange: (v: string) => void;
-  onMaxPriceChange: (v: string) => void;
+  onPriceRangeChange: (minRupees: string, maxRupees: string) => void;
   onToggleAmenity: (id: string) => void;
   onDateChange: (v: string) => void;
-  onStartTimeChange: (v: string) => void;
-  onEndTimeChange: (v: string) => void;
   onRequestLocation: () => void;
   onClearLocation: () => void;
   onRadiusChange: (v: string) => void;
-  onSortChange: (v: SortMode) => void;
   onReset: () => void;
 }
 
-const PRICE_OPTIONS = [
-  { label: 'Any price', value: '' },
-  { label: 'Under ₹500/hr', value: '50000' },
-  { label: 'Under ₹1,000/hr', value: '100000' },
-  { label: 'Under ₹1,500/hr', value: '150000' },
-  { label: 'Under ₹2,000/hr', value: '200000' },
-];
+function getLocalDateStr(offsetDays = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
 export default function FilterSidebar({
   city,
   sport,
-  maxPricePaise,
+  minPriceRupees,
+  maxPriceRupees,
   selectedAmenityIds,
   date,
-  startTime,
-  endTime,
   hasLocation,
   radiusKm,
   locationError,
-  sort,
   cities,
   sports,
   amenities,
   onCityChange,
   onSportChange,
-  onMaxPriceChange,
+  onPriceRangeChange,
   onToggleAmenity,
   onDateChange,
-  onStartTimeChange,
-  onEndTimeChange,
   onRequestLocation,
   onClearLocation,
   onRadiusChange,
-  onSortChange,
   onReset,
 }: FilterSidebarProps) {
+  const isExactInitial = Boolean(
+    minPriceRupees && maxPriceRupees && minPriceRupees === maxPriceRupees
+  );
+  const [priceMode, setPriceMode] = useState<'range' | 'exact'>(
+    isExactInitial ? 'exact' : 'range'
+  );
+
+  const todayStr = getLocalDateStr(0);
+  const tomorrowStr = getLocalDateStr(1);
+
+  const sanitizeDigits = (val: string) => val.replace(/\D/g, '').slice(0, 5);
+
   return (
     <aside className="w-full md:w-72 flex-shrink-0">
       <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-5 md:sticky md:top-20">
@@ -82,29 +86,16 @@ export default function FilterSidebar({
           </button>
         </div>
 
-        {/* Sort */}
-        <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1.5">Sort by</label>
-          <select
-            value={sort}
-            onChange={(e) => onSortChange(e.target.value as SortMode)}
-            className="w-full px-3 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm bg-white"
-          >
-            <option value="RELEVANCE">Relevance</option>
-            <option value="PRICE_ASC">Price: Low to High</option>
-            <option value="PRICE_DESC">Price: High to Low</option>
-            <option value="NAME_ASC">Name: A to Z</option>
-            {hasLocation && <option value="DISTANCE_ASC">Distance: Nearest First</option>}
-          </select>
-        </div>
-
         {/* Location / Proximity */}
         <div>
           <label className="block text-xs font-medium text-gray-600 mb-1.5">Nearby (GPS)</label>
           {hasLocation ? (
             <div className="space-y-2">
               <div className="flex items-center justify-between bg-brand-50 border border-brand-200 rounded-lg px-2.5 py-1.5 text-xs text-brand-700">
-                <span>📍 Location active</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPinIcon className="w-3.5 h-3.5" />
+                  Location active
+                </span>
                 <button
                   type="button"
                   onClick={onClearLocation}
@@ -116,12 +107,13 @@ export default function FilterSidebar({
               <select
                 value={radiusKm}
                 onChange={(e) => onRadiusChange(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm bg-white"
+                className="w-full px-3 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-brand-500 text-xs bg-white"
               >
-                <option value="5">Within 5 km</option>
+                <option value="">Any distance (Nearest first)</option>
                 <option value="10">Within 10 km</option>
                 <option value="25">Within 25 km</option>
                 <option value="50">Within 50 km</option>
+                <option value="100">Within 100 km</option>
               </select>
             </div>
           ) : (
@@ -130,7 +122,8 @@ export default function FilterSidebar({
               onClick={onRequestLocation}
               className="w-full px-3 py-2 rounded-lg border border-gray-200 text-xs font-medium text-gray-700 hover:bg-gray-50 flex items-center justify-center gap-1.5"
             >
-              <span>📍</span> Use my current location
+              <MapPinIcon className="w-3.5 h-3.5 text-slate-500" />
+              Use my current location
             </button>
           )}
           {locationError && (
@@ -138,38 +131,62 @@ export default function FilterSidebar({
           )}
         </div>
 
-        {/* Availability Date & Time */}
+        {/* Play Date (no forced start/end timings) */}
         <div className="space-y-2">
-          <label className="block text-xs font-medium text-gray-600">Availability Window</label>
+          <div className="flex items-center justify-between">
+            <label className="block text-xs font-medium text-gray-600">Play Date</label>
+            {date && (
+              <button
+                type="button"
+                onClick={() => onDateChange('')}
+                className="text-[11px] text-gray-500 hover:text-gray-700 underline"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onClick={() => onDateChange('')}
+              className={`py-1.5 rounded-lg text-[11px] font-medium border ${
+                date === ''
+                  ? 'bg-brand-600 text-white border-brand-600'
+                  : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              Any
+            </button>
+            <button
+              type="button"
+              onClick={() => onDateChange(todayStr)}
+              className={`py-1.5 rounded-lg text-[11px] font-medium border ${
+                date === todayStr
+                  ? 'bg-brand-600 text-white border-brand-600'
+                  : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={() => onDateChange(tomorrowStr)}
+              className={`py-1.5 rounded-lg text-[11px] font-medium border ${
+                date === tomorrowStr
+                  ? 'bg-brand-600 text-white border-brand-600'
+                  : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              Tomorrow
+            </button>
+          </div>
           <input
             type="date"
+            min={todayStr}
             value={date}
             onChange={(e) => onDateChange(e.target.value)}
             className="w-full px-3 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-brand-500 text-xs bg-white"
           />
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <span className="block text-[10px] text-gray-400 mb-0.5">Start</span>
-              <input
-                type="time"
-                value={startTime}
-                onChange={(e) => onStartTimeChange(e.target.value)}
-                className="w-full px-2 py-1.5 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-brand-500 text-xs bg-white"
-              />
-            </div>
-            <div>
-              <span className="block text-[10px] text-gray-400 mb-0.5">End</span>
-              <input
-                type="time"
-                value={endTime}
-                onChange={(e) => onEndTimeChange(e.target.value)}
-                className="w-full px-2 py-1.5 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-brand-500 text-xs bg-white"
-              />
-            </div>
-          </div>
-          {(date || startTime || endTime) && !(date && startTime && endTime) && (
-            <p className="text-[11px] text-amber-600">Select date, start and end time to filter by availability.</p>
-          )}
         </div>
 
         {/* City */}
@@ -181,7 +198,11 @@ export default function FilterSidebar({
             className="w-full px-3 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm bg-white"
           >
             <option value="">All Cities</option>
-            {cities.map((c) => <option key={c} value={c}>{c}</option>)}
+            {cities.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -216,25 +237,141 @@ export default function FilterSidebar({
           </div>
         </div>
 
-        {/* Price */}
-        <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1.5">Max Price</label>
-          <select
-            value={maxPricePaise}
-            onChange={(e) => onMaxPriceChange(e.target.value)}
-            className="w-full px-3 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-brand-500 text-sm bg-white"
-          >
-            {PRICE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
-          </select>
+        {/* Slot Price (Exact or Range) */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <label className="block text-xs font-medium text-gray-600">Slot Price (₹)</label>
+            {(minPriceRupees || maxPriceRupees) && (
+              <button
+                type="button"
+                onClick={() => onPriceRangeChange('', '')}
+                className="text-[11px] text-gray-500 hover:text-gray-700 underline"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-gray-100 text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => {
+                setPriceMode('range');
+              }}
+              className={`py-1 rounded-md transition ${
+                priceMode === 'range'
+                  ? 'bg-white text-gray-900 shadow-xs'
+                  : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              Price Range
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPriceMode('exact');
+                const val = minPriceRupees || maxPriceRupees;
+                if (val) onPriceRangeChange(val, val);
+              }}
+              className={`py-1 rounded-md transition ${
+                priceMode === 'exact'
+                  ? 'bg-white text-gray-900 shadow-xs'
+                  : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              Exact Price
+            </button>
+          </div>
+
+          {priceMode === 'exact' ? (
+            <div>
+              <div className="flex rounded-lg border border-gray-200 overflow-hidden focus-within:ring-2 focus-within:ring-brand-500">
+                <span className="px-2.5 py-2 bg-gray-50 text-xs text-gray-500 border-r border-gray-200">
+                  ₹
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="e.g. 500"
+                  value={minPriceRupees}
+                  onChange={(e) => {
+                    const clean = sanitizeDigits(e.target.value);
+                    onPriceRangeChange(clean, clean);
+                  }}
+                  className="w-full px-2.5 py-1.5 text-xs focus:outline-none"
+                />
+              </div>
+              <p className="text-[11px] text-gray-400 mt-1">
+                Matches venues with slots at this exact rate and shows their timings.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <div className="flex rounded-lg border border-gray-200 overflow-hidden focus-within:ring-2 focus-within:ring-brand-500">
+                  <span className="px-2 py-1.5 bg-gray-50 text-[11px] text-gray-500 border-r border-gray-200">
+                    Min
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="₹0"
+                    value={minPriceRupees}
+                    onChange={(e) =>
+                      onPriceRangeChange(sanitizeDigits(e.target.value), maxPriceRupees)
+                    }
+                    className="w-full px-2 py-1.5 text-xs focus:outline-none"
+                  />
+                </div>
+                <div className="flex rounded-lg border border-gray-200 overflow-hidden focus-within:ring-2 focus-within:ring-brand-500">
+                  <span className="px-2 py-1.5 bg-gray-50 text-[11px] text-gray-500 border-r border-gray-200">
+                    Max
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="Any"
+                    value={maxPriceRupees}
+                    onChange={(e) =>
+                      onPriceRangeChange(minPriceRupees, sanitizeDigits(e.target.value))
+                    }
+                    className="w-full px-2 py-1.5 text-xs focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: '≤ ₹500', min: '', max: '500' },
+                  { label: '≤ ₹1,000', min: '', max: '1000' },
+                  { label: '≤ ₹1,500', min: '', max: '1500' },
+                ].map((preset) => {
+                  const active = minPriceRupees === preset.min && maxPriceRupees === preset.max;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => onPriceRangeChange(preset.min, preset.max)}
+                      className={`px-2 py-1 rounded-md text-[11px] font-medium border ${
+                        active
+                          ? 'bg-brand-50 text-brand-700 border-brand-300'
+                          : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Amenities (AND semantics) */}
+        {/* Amenities */}
         {amenities.length > 0 && (
           <div>
             <label className="block text-xs font-medium text-gray-600 mb-1.5">
-              Amenities <span className="text-[10px] text-gray-400">(must match all)</span>
+              Amenities <span className="text-[10px] text-gray-400">(matches all selected)</span>
             </label>
             <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
               {amenities.map((am) => (

@@ -57,8 +57,7 @@ public class RazorpayPaymentGateway implements PaymentGateway {
         return properties.isGatewayEnabled()
                 && cfg != null
                 && !isBlank(cfg.getKeyId())
-                && !isBlank(cfg.getKeySecret())
-                && !isBlank(cfg.getWebhookSecret());
+                && !isBlank(cfg.getKeySecret());
     }
 
     @Override

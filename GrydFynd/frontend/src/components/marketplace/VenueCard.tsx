@@ -3,9 +3,16 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { VenueSummaryDto } from '@/lib/api/discovery';
+import { BuildingVenueIcon, ClockIcon, MapPinIcon } from '@/components/ui/Icons';
 
 interface VenueCardProps {
   venue: VenueSummaryDto;
+  filterContext?: {
+    date?: string;
+    sport?: string;
+    minPricePaise?: number;
+    maxPricePaise?: number;
+  };
 }
 
 function formatDistance(meters: number | null): string {
@@ -14,20 +21,29 @@ function formatDistance(meters: number | null): string {
   return `${(meters / 1000).toFixed(1)} km away`;
 }
 
-export default function VenueCard({ venue }: VenueCardProps) {
+export default function VenueCard({ venue, filterContext }: VenueCardProps) {
   const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
     setImgError(false);
   }, [venue.coverImageUrl]);
 
+  const query = new URLSearchParams();
+  if (filterContext?.date) query.set('date', filterContext.date);
+  if (filterContext?.sport) query.set('sport', filterContext.sport);
+  if (filterContext?.minPricePaise !== undefined) {
+    query.set('minPricePaise', String(filterContext.minPricePaise));
+  }
+  if (filterContext?.maxPricePaise !== undefined) {
+    query.set('maxPricePaise', String(filterContext.maxPricePaise));
+  }
+  const qs = query.toString();
+  const href = qs ? `/venues/${venue.venueId}?${qs}` : `/venues/${venue.venueId}`;
+
   return (
-    <Link
-      href={`/venues/${venue.venueId}`}
-      className="group card-interactive block overflow-hidden"
-    >
+    <Link href={href} className="group card-interactive block overflow-hidden">
       {/* Cover Image */}
-      <div className="relative h-48 bg-gradient-to-br from-brand-100 via-emerald-100 to-blue-100 overflow-hidden">
+      <div className="relative h-48 bg-slate-100 overflow-hidden">
         {venue.coverImageUrl && !imgError ? (
           <img
             src={venue.coverImageUrl}
@@ -36,11 +52,11 @@ export default function VenueCard({ venue }: VenueCardProps) {
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center">
-            <span className="text-5xl">🏟️</span>
+          <div className="w-full h-full flex items-center justify-center bg-slate-100 text-slate-400">
+            <BuildingVenueIcon className="w-10 h-10" />
           </div>
         )}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/45 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/55 to-transparent" />
 
         {/* Sport badges */}
         <div className="absolute bottom-2.5 left-2.5 flex flex-wrap gap-1.5">
@@ -68,14 +84,20 @@ export default function VenueCard({ venue }: VenueCardProps) {
           </h3>
           {venue.startingPriceDisplay && (
             <div className="text-right flex-shrink-0 rounded-xl bg-brand-50 px-2.5 py-1 border border-brand-100">
-              <div className="text-[10px] uppercase tracking-wider text-brand-700 font-semibold">from</div>
+              <div className="text-[10px] uppercase tracking-wider text-brand-700 font-semibold">
+                {filterContext?.minPricePaise &&
+                filterContext?.maxPricePaise &&
+                filterContext.minPricePaise === filterContext.maxPricePaise
+                  ? 'match'
+                  : 'from'}
+              </div>
               <div className="font-bold text-brand-700 text-sm">{venue.startingPriceDisplay}</div>
             </div>
           )}
         </div>
 
         <p className="text-xs text-slate-500 mt-2 flex items-center flex-wrap gap-1.5">
-          <span>📍</span>
+          <MapPinIcon className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
           <span>
             {venue.city}, {venue.state}
           </span>
@@ -86,13 +108,20 @@ export default function VenueCard({ venue }: VenueCardProps) {
           )}
         </p>
 
+        {venue.availabilityNote && (
+          <div className="mt-2.5 rounded-lg bg-emerald-50 border border-emerald-200/80 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 flex items-center gap-1.5">
+            <ClockIcon className="w-3.5 h-3.5 text-emerald-700 flex-shrink-0" />
+            <span>{venue.availabilityNote}</span>
+          </div>
+        )}
+
         {venue.eligibleGroundCount > 0 && (
           <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
             <span className="text-slate-500">
-              {venue.eligibleGroundCount} ground{venue.eligibleGroundCount !== 1 ? 's' : ''} available
+              {venue.eligibleGroundCount} ground{venue.eligibleGroundCount !== 1 ? 's' : ''}
             </span>
             <span className="font-semibold text-brand-600 group-hover:translate-x-0.5 transition-transform">
-              Book slot →
+              View &amp; Book →
             </span>
           </div>
         )}

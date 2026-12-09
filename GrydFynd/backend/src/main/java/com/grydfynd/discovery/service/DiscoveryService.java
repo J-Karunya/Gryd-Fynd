@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.*;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -31,6 +32,7 @@ import java.util.stream.Collectors;
 public class DiscoveryService {
 
     private static final Logger log = LoggerFactory.getLogger(DiscoveryService.class);
+    private static final DateTimeFormatter SLOT_TIME_FMT = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH);
 
     private static final List<ReservationStatus> BLOCKING_STATUSES = List.of(
             ReservationStatus.HELD,
@@ -63,33 +65,39 @@ public class DiscoveryService {
         this.pricingCalculationService = pricingCalculationService;
     }
 
+    private record TimeWindow(LocalTime start, LocalTime end) {}
+    private record GroundMatch(int minPricePaise, int maxPricePaise, int matchingSlotCount, List<TimeWindow> windows) {}
+
     /**
      * Searches publicly discoverable venues.
-     * Mode A: metadata-only SQL pagination.
-     * Mode B: availability-aware set-based batch evaluation before pagination.
+     * Supports general metadata search, date/window availability search, and slot-level price matching.
      */
     @Transactional(readOnly = true)
     public DiscoveryPageResponse searchVenues(VenueSearchRequest req) {
         validateRequest(req);
 
-        log.debug("Discovery search: q={}, city={}, sport={}, hasLocation={}, availabilityAware={}, page={}, size={}",
-                req.getQ(), req.getCity(), req.getSport(), req.hasLocation(), req.isAvailabilityAware(), req.getPage(), req.getSize());
+        log.debug("Discovery search: q={}, city={}, sport={}, hasLocation={}, availabilityAware={}, hasPriceFilter={}, page={}, size={}",
+                req.getQ(), req.getCity(), req.getSport(), req.hasLocation(), req.isAvailabilityAware(), req.hasPriceFilter(), req.getPage(), req.getSize());
 
-        if (!req.isAvailabilityAware()) {
-            List<VenueSummaryDto> venues = discoveryRepository.searchVenues(req);
-            long total = discoveryRepository.countVenues(req);
-            return new DiscoveryPageResponse(venues, req.getPage(), req.getSize(), total, "GENERAL");
+        if (req.isAvailabilityAware()) {
+            return searchVenuesAvailabilityAware(req);
         }
 
-        return searchVenuesAvailabilityAware(req);
+        if (req.hasPriceFilter()) {
+            return searchVenuesPriceAware(req);
+        }
+
+        List<VenueSummaryDto> venues = discoveryRepository.searchVenues(req);
+        long total = discoveryRepository.countVenues(req);
+        return new DiscoveryPageResponse(venues, req.getPage(), req.getSize(), total, "GENERAL");
     }
 
     private DiscoveryPageResponse searchVenuesAvailabilityAware(VenueSearchRequest req) {
         LocalDate date = LocalDate.parse(req.getDate().trim());
-        LocalTime reqStart = LocalTime.parse(req.getStartTime().trim());
-        LocalTime reqEnd = LocalTime.parse(req.getEndTime().trim());
+        boolean hasExplicitWindow = req.hasTimeWindow();
+        LocalTime reqStart = hasExplicitWindow ? LocalTime.parse(req.getStartTime().trim()) : null;
+        LocalTime reqEnd = hasExplicitWindow ? LocalTime.parse(req.getEndTime().trim()) : null;
 
-        // 1. Fetch all candidate grounds matching metadata filters (1 query)
         List<CandidateGround> candidates = discoveryRepository.findCandidateGrounds(req);
         if (candidates.isEmpty()) {
             return new DiscoveryPageResponse(Collections.emptyList(), req.getPage(), req.getSize(), 0L, "AVAILABILITY_AWARE");
@@ -98,18 +106,20 @@ public class DiscoveryService {
         List<UUID> candidateVenueIds = candidates.stream().map(CandidateGround::venueId).distinct().toList();
         List<UUID> candidateGroundIds = candidates.stream().map(CandidateGround::groundId).distinct().toList();
 
-        // Compute global UTC window across candidate timezones
         Instant minWindowStart = Instant.MAX;
         Instant maxWindowEnd = Instant.MIN;
         for (CandidateGround cg : candidates) {
             ZoneId zoneId = ZoneId.of(cg.timezone());
-            Instant s = date.atTime(reqStart).atZone(zoneId).toInstant();
-            Instant e = date.atTime(reqEnd).atZone(zoneId).toInstant();
+            Instant s = hasExplicitWindow
+                    ? date.atTime(reqStart).atZone(zoneId).toInstant()
+                    : date.atStartOfDay(zoneId).toInstant();
+            Instant e = hasExplicitWindow
+                    ? date.atTime(reqEnd).atZone(zoneId).toInstant()
+                    : date.plusDays(1).atStartOfDay(zoneId).toInstant();
             if (s.isBefore(minWindowStart)) minWindowStart = s;
             if (e.isAfter(maxWindowEnd)) maxWindowEnd = e;
         }
 
-        // 2. Batch load operating hours, pricing rules, and blocking reservations (3 queries total)
         Map<UUID, List<OperatingHours>> ohByVenue = operatingHoursRepository.findAllByVenueIdIn(candidateVenueIds)
                 .stream().collect(Collectors.groupingBy(oh -> oh.getVenue().getId()));
         Map<UUID, List<PricingRule>> rulesByGround = pricingRuleRepository.findAllActiveByGroundIdIn(candidateGroundIds)
@@ -118,44 +128,41 @@ public class DiscoveryService {
                 .findBlockingReservationsForGrounds(candidateGroundIds, BLOCKING_STATUSES, minWindowStart, maxWindowEnd)
                 .stream().collect(Collectors.groupingBy(r -> r.getGround().getId()));
 
-        // 3. Evaluate each candidate ground against Milestone 4 rules
         Instant now = Instant.now();
         int dayOfWeek = date.getDayOfWeek().getValue();
-        Map<UUID, List<Integer>> availableGroundMinPricesByVenue = new LinkedHashMap<>();
+        Map<UUID, List<GroundMatch>> matchesByVenue = new LinkedHashMap<>();
 
         for (CandidateGround cg : candidates) {
-            Optional<Integer> minSlotPrice = evaluateGroundAvailability(
-                    cg, date, reqStart, reqEnd, dayOfWeek, now,
-                    ohByVenue.getOrDefault(cg.venueId(), Collections.emptyList()),
-                    rulesByGround.getOrDefault(cg.groundId(), Collections.emptyList()),
-                    reservationsByGround.getOrDefault(cg.groundId(), Collections.emptyList()),
-                    req.getMinPricePaise(),
-                    req.getMaxPricePaise()
-            );
-            if (minSlotPrice.isPresent()) {
-                availableGroundMinPricesByVenue
-                        .computeIfAbsent(cg.venueId(), k -> new ArrayList<>())
-                        .add(minSlotPrice.get());
-            }
+            Optional<GroundMatch> matchOpt = hasExplicitWindow
+                    ? evaluateFixedWindowAvailability(
+                            cg, date, reqStart, reqEnd, dayOfWeek, now,
+                            ohByVenue.getOrDefault(cg.venueId(), Collections.emptyList()),
+                            rulesByGround.getOrDefault(cg.groundId(), Collections.emptyList()),
+                            reservationsByGround.getOrDefault(cg.groundId(), Collections.emptyList()),
+                            req.getMinPricePaise(),
+                            req.getMaxPricePaise())
+                    : evaluateFullDayAvailability(
+                            cg, date, dayOfWeek, now,
+                            ohByVenue.getOrDefault(cg.venueId(), Collections.emptyList()),
+                            rulesByGround.getOrDefault(cg.groundId(), Collections.emptyList()),
+                            reservationsByGround.getOrDefault(cg.groundId(), Collections.emptyList()),
+                            req.getMinPricePaise(),
+                            req.getMaxPricePaise());
+
+            matchOpt.ifPresent(m -> matchesByVenue.computeIfAbsent(cg.venueId(), k -> new ArrayList<>()).add(m));
         }
 
-        if (availableGroundMinPricesByVenue.isEmpty()) {
+        if (matchesByVenue.isEmpty()) {
             return new DiscoveryPageResponse(Collections.emptyList(), req.getPage(), req.getSize(), 0L, "AVAILABILITY_AWARE");
         }
 
-        // 4. Fetch summaries for matching venues, apply available ground count/price, sort & paginate
-        List<UUID> matchingVenueIds = new ArrayList<>(availableGroundMinPricesByVenue.keySet());
+        List<UUID> matchingVenueIds = new ArrayList<>(matchesByVenue.keySet());
         List<VenueSummaryDto> summaries = discoveryRepository.findVenueSummariesByIds(matchingVenueIds, req);
 
         for (VenueSummaryDto dto : summaries) {
-            List<Integer> prices = availableGroundMinPricesByVenue.get(dto.getVenueId());
-            if (prices != null && !prices.isEmpty()) {
-                dto.setEligibleGroundCount(prices.size());
-                int minPrice = prices.stream().min(Integer::compareTo).orElse(0);
-                dto.setStartingPricePaise(minPrice);
-                dto.setStartingPriceDisplay(VenueDiscoveryRepository.formatPaise(minPrice));
-                dto.setAvailabilityNote(prices.size() + " ground" + (prices.size() == 1 ? "" : "s")
-                        + " open " + reqStart + "–" + reqEnd);
+            List<GroundMatch> groundMatches = matchesByVenue.get(dto.getVenueId());
+            if (groundMatches != null && !groundMatches.isEmpty()) {
+                applyGroundMatchesToSummary(dto, groundMatches, req.hasPriceFilter(), hasExplicitWindow, reqStart, reqEnd);
             }
         }
 
@@ -164,12 +171,80 @@ public class DiscoveryService {
         long total = summaries.size();
         int fromIndex = Math.min(req.getPage() * req.getSize(), summaries.size());
         int toIndex = Math.min(fromIndex + req.getSize(), summaries.size());
-        List<VenueSummaryDto> pageSlice = summaries.subList(fromIndex, toIndex);
-
-        return new DiscoveryPageResponse(pageSlice, req.getPage(), req.getSize(), total, "AVAILABILITY_AWARE");
+        return new DiscoveryPageResponse(summaries.subList(fromIndex, toIndex), req.getPage(), req.getSize(), total, "AVAILABILITY_AWARE");
     }
 
-    private Optional<Integer> evaluateGroundAvailability(
+    /**
+     * Evaluates slot-level pricing across operating schedules when price filter is active without a date.
+     * Ensures venues without any slot matching [minPricePaise, maxPricePaise] are excluded,
+     * and surfaces the exact slot timings where that price applies.
+     */
+    private DiscoveryPageResponse searchVenuesPriceAware(VenueSearchRequest req) {
+        List<CandidateGround> candidates = discoveryRepository.findCandidateGrounds(req);
+        if (candidates.isEmpty()) {
+            return new DiscoveryPageResponse(Collections.emptyList(), req.getPage(), req.getSize(), 0L, "GENERAL");
+        }
+
+        List<UUID> candidateVenueIds = candidates.stream().map(CandidateGround::venueId).distinct().toList();
+        List<UUID> candidateGroundIds = candidates.stream().map(CandidateGround::groundId).distinct().toList();
+
+        Map<UUID, List<OperatingHours>> ohByVenue = operatingHoursRepository.findAllByVenueIdIn(candidateVenueIds)
+                .stream().collect(Collectors.groupingBy(oh -> oh.getVenue().getId()));
+        Map<UUID, List<PricingRule>> rulesByGround = pricingRuleRepository.findAllActiveByGroundIdIn(candidateGroundIds)
+                .stream().collect(Collectors.groupingBy(pr -> pr.getGround().getId()));
+
+        Map<UUID, List<GroundMatch>> matchesByVenue = new LinkedHashMap<>();
+
+        for (CandidateGround cg : candidates) {
+            ZoneId zoneId = ZoneId.of(cg.timezone());
+            LocalDate tomorrow = LocalDate.now(zoneId).plusDays(1);
+            // Evaluate tomorrow (or next weekday/weekend if rules vary) without blocking past-today slots
+            Optional<GroundMatch> matchOpt = evaluateSchedulePriceSlots(
+                    cg, tomorrow,
+                    ohByVenue.getOrDefault(cg.venueId(), Collections.emptyList()),
+                    rulesByGround.getOrDefault(cg.groundId(), Collections.emptyList()),
+                    req.getMinPricePaise(),
+                    req.getMaxPricePaise()
+            );
+            if (matchOpt.isEmpty()) {
+                // Also check upcoming Saturday in case only weekend pricing matches
+                LocalDate nextSaturday = tomorrow.with(java.time.temporal.TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY));
+                if (!nextSaturday.equals(tomorrow)) {
+                    matchOpt = evaluateSchedulePriceSlots(
+                            cg, nextSaturday,
+                            ohByVenue.getOrDefault(cg.venueId(), Collections.emptyList()),
+                            rulesByGround.getOrDefault(cg.groundId(), Collections.emptyList()),
+                            req.getMinPricePaise(),
+                            req.getMaxPricePaise()
+                    );
+                }
+            }
+            matchOpt.ifPresent(m -> matchesByVenue.computeIfAbsent(cg.venueId(), k -> new ArrayList<>()).add(m));
+        }
+
+        if (matchesByVenue.isEmpty()) {
+            return new DiscoveryPageResponse(Collections.emptyList(), req.getPage(), req.getSize(), 0L, "GENERAL");
+        }
+
+        List<UUID> matchingVenueIds = new ArrayList<>(matchesByVenue.keySet());
+        List<VenueSummaryDto> summaries = discoveryRepository.findVenueSummariesByIds(matchingVenueIds, req);
+
+        for (VenueSummaryDto dto : summaries) {
+            List<GroundMatch> groundMatches = matchesByVenue.get(dto.getVenueId());
+            if (groundMatches != null && !groundMatches.isEmpty()) {
+                applyGroundMatchesToSummary(dto, groundMatches, true, false, null, null);
+            }
+        }
+
+        sortSummaries(summaries, req.getSort(), req.hasLocation());
+
+        long total = summaries.size();
+        int fromIndex = Math.min(req.getPage() * req.getSize(), summaries.size());
+        int toIndex = Math.min(fromIndex + req.getSize(), summaries.size());
+        return new DiscoveryPageResponse(summaries.subList(fromIndex, toIndex), req.getPage(), req.getSize(), total, "GENERAL");
+    }
+
+    private Optional<GroundMatch> evaluateFixedWindowAvailability(
             CandidateGround cg,
             LocalDate date,
             LocalTime reqStart,
@@ -182,15 +257,7 @@ public class DiscoveryService {
             Integer minPricePaise,
             Integer maxPricePaise) {
 
-        // Ground-level operating hours override venue-level hours
-        Optional<OperatingHours> ohOpt = venueOhList.stream()
-                .filter(oh -> oh.getGround() != null && oh.getGround().getId().equals(cg.groundId()) && oh.getDayOfWeek() == dayOfWeek)
-                .findFirst();
-        if (ohOpt.isEmpty()) {
-            ohOpt = venueOhList.stream()
-                    .filter(oh -> oh.getGround() == null && oh.getDayOfWeek() == dayOfWeek)
-                    .findFirst();
-        }
+        Optional<OperatingHours> ohOpt = resolveOperatingHours(venueOhList, cg.groundId(), dayOfWeek);
         if (ohOpt.isEmpty() || ohOpt.get().isClosed()) {
             return Optional.empty();
         }
@@ -212,18 +279,18 @@ public class DiscoveryService {
         ZonedDateTime cursor = date.atTime(reqStart).atZone(zoneId);
         ZonedDateTime endZdt = date.atTime(reqEnd).atZone(zoneId);
         int minSlotPrice = Integer.MAX_VALUE;
+        int maxSlotPrice = Integer.MIN_VALUE;
+        int slotCount = 0;
 
         while (cursor.isBefore(endZdt)) {
             ZonedDateTime slotEnd = cursor.plusMinutes(slotMinutes);
             Instant slotStartInst = cursor.toInstant();
             Instant slotEndInst = slotEnd.toInstant();
 
-            // Past check
             if (slotStartInst.isBefore(now)) {
                 return Optional.empty();
             }
 
-            // Reservation overlap check (half-open [start, end))
             boolean blocked = blockingReservations.stream().anyMatch(r ->
                     r.getStartTime().isBefore(slotEndInst) && r.getEndTime().isAfter(slotStartInst)
             );
@@ -231,26 +298,200 @@ public class DiscoveryService {
                 return Optional.empty();
             }
 
-            // Pricing rule check (delegates to Milestone 4 PricingCalculationService)
             Optional<Integer> priceOpt = pricingCalculationService.calculatePrice(rules, cursor);
             if (priceOpt.isEmpty()) {
                 return Optional.empty();
             }
             int price = priceOpt.get();
-            if (minPricePaise != null && price < minPricePaise) {
+            if (!matchesPriceBounds(price, minPricePaise, maxPricePaise)) {
                 return Optional.empty();
             }
-            if (maxPricePaise != null && price > maxPricePaise) {
-                return Optional.empty();
-            }
-            if (price < minSlotPrice) {
-                minSlotPrice = price;
-            }
+            minSlotPrice = Math.min(minSlotPrice, price);
+            maxSlotPrice = Math.max(maxSlotPrice, price);
+            slotCount++;
 
             cursor = slotEnd;
         }
 
-        return minSlotPrice == Integer.MAX_VALUE ? Optional.empty() : Optional.of(minSlotPrice);
+        if (slotCount == 0) return Optional.empty();
+        return Optional.of(new GroundMatch(minSlotPrice, maxSlotPrice, slotCount, List.of(new TimeWindow(reqStart, reqEnd))));
+    }
+
+    private Optional<GroundMatch> evaluateFullDayAvailability(
+            CandidateGround cg,
+            LocalDate date,
+            int dayOfWeek,
+            Instant now,
+            List<OperatingHours> venueOhList,
+            List<PricingRule> rules,
+            List<InventoryReservation> blockingReservations,
+            Integer minPricePaise,
+            Integer maxPricePaise) {
+
+        Optional<OperatingHours> ohOpt = resolveOperatingHours(venueOhList, cg.groundId(), dayOfWeek);
+        if (ohOpt.isEmpty() || ohOpt.get().isClosed()) {
+            return Optional.empty();
+        }
+
+        OperatingHours oh = ohOpt.get();
+        int slotMinutes = cg.slotDurationMinutes();
+        ZoneId zoneId = ZoneId.of(cg.timezone());
+        ZonedDateTime cursor = date.atTime(oh.getOpenTime()).atZone(zoneId);
+        ZonedDateTime closeZdt = date.atTime(oh.getCloseTime()).atZone(zoneId);
+
+        int minSlotPrice = Integer.MAX_VALUE;
+        int maxSlotPrice = Integer.MIN_VALUE;
+        int slotCount = 0;
+        List<TimeWindow> matchingWindows = new ArrayList<>();
+
+        while (!cursor.plusMinutes(slotMinutes).isAfter(closeZdt)) {
+            ZonedDateTime slotEnd = cursor.plusMinutes(slotMinutes);
+            Instant slotStartInst = cursor.toInstant();
+            Instant slotEndInst = slotEnd.toInstant();
+
+            if (!slotStartInst.isBefore(now)) {
+                boolean blocked = blockingReservations.stream().anyMatch(r ->
+                        r.getStartTime().isBefore(slotEndInst) && r.getEndTime().isAfter(slotStartInst)
+                );
+                if (!blocked) {
+                    Optional<Integer> priceOpt = pricingCalculationService.calculatePrice(rules, cursor);
+                    if (priceOpt.isPresent() && matchesPriceBounds(priceOpt.get(), minPricePaise, maxPricePaise)) {
+                        int price = priceOpt.get();
+                        minSlotPrice = Math.min(minSlotPrice, price);
+                        maxSlotPrice = Math.max(maxSlotPrice, price);
+                        slotCount++;
+                        matchingWindows.add(new TimeWindow(cursor.toLocalTime(), slotEnd.toLocalTime()));
+                    }
+                }
+            }
+            cursor = slotEnd;
+        }
+
+        if (slotCount == 0) return Optional.empty();
+        return Optional.of(new GroundMatch(minSlotPrice, maxSlotPrice, slotCount, mergeAdjacentWindows(matchingWindows)));
+    }
+
+    private Optional<GroundMatch> evaluateSchedulePriceSlots(
+            CandidateGround cg,
+            LocalDate referenceDate,
+            List<OperatingHours> venueOhList,
+            List<PricingRule> rules,
+            Integer minPricePaise,
+            Integer maxPricePaise) {
+
+        int dayOfWeek = referenceDate.getDayOfWeek().getValue();
+        Optional<OperatingHours> ohOpt = resolveOperatingHours(venueOhList, cg.groundId(), dayOfWeek);
+        if (ohOpt.isEmpty() || ohOpt.get().isClosed()) {
+            return Optional.empty();
+        }
+
+        OperatingHours oh = ohOpt.get();
+        int slotMinutes = cg.slotDurationMinutes();
+        ZoneId zoneId = ZoneId.of(cg.timezone());
+        ZonedDateTime cursor = referenceDate.atTime(oh.getOpenTime()).atZone(zoneId);
+        ZonedDateTime closeZdt = referenceDate.atTime(oh.getCloseTime()).atZone(zoneId);
+
+        int minSlotPrice = Integer.MAX_VALUE;
+        int maxSlotPrice = Integer.MIN_VALUE;
+        int slotCount = 0;
+        List<TimeWindow> matchingWindows = new ArrayList<>();
+
+        while (!cursor.plusMinutes(slotMinutes).isAfter(closeZdt)) {
+            ZonedDateTime slotEnd = cursor.plusMinutes(slotMinutes);
+            Optional<Integer> priceOpt = pricingCalculationService.calculatePrice(rules, cursor);
+            if (priceOpt.isPresent() && matchesPriceBounds(priceOpt.get(), minPricePaise, maxPricePaise)) {
+                int price = priceOpt.get();
+                minSlotPrice = Math.min(minSlotPrice, price);
+                maxSlotPrice = Math.max(maxSlotPrice, price);
+                slotCount++;
+                matchingWindows.add(new TimeWindow(cursor.toLocalTime(), slotEnd.toLocalTime()));
+            }
+            cursor = slotEnd;
+        }
+
+        if (slotCount == 0) return Optional.empty();
+        return Optional.of(new GroundMatch(minSlotPrice, maxSlotPrice, slotCount, mergeAdjacentWindows(matchingWindows)));
+    }
+
+    private Optional<OperatingHours> resolveOperatingHours(List<OperatingHours> venueOhList, UUID groundId, int dayOfWeek) {
+        Optional<OperatingHours> ohOpt = venueOhList.stream()
+                .filter(oh -> oh.getGround() != null && oh.getGround().getId().equals(groundId) && oh.getDayOfWeek() == dayOfWeek)
+                .findFirst();
+        if (ohOpt.isEmpty()) {
+            ohOpt = venueOhList.stream()
+                    .filter(oh -> oh.getGround() == null && oh.getDayOfWeek() == dayOfWeek)
+                    .findFirst();
+        }
+        return ohOpt;
+    }
+
+    private boolean matchesPriceBounds(int pricePaise, Integer minPricePaise, Integer maxPricePaise) {
+        if (minPricePaise != null && pricePaise < minPricePaise) return false;
+        if (maxPricePaise != null && pricePaise > maxPricePaise) return false;
+        return true;
+    }
+
+    private List<TimeWindow> mergeAdjacentWindows(List<TimeWindow> windows) {
+        if (windows.isEmpty()) return windows;
+        List<TimeWindow> sorted = windows.stream()
+                .sorted(Comparator.comparing(TimeWindow::start).thenComparing(TimeWindow::end))
+                .toList();
+        List<TimeWindow> merged = new ArrayList<>();
+        TimeWindow current = sorted.get(0);
+        for (int i = 1; i < sorted.size(); i++) {
+            TimeWindow next = sorted.get(i);
+            if (!next.start().isAfter(current.end())) {
+                LocalTime newEnd = next.end().isAfter(current.end()) ? next.end() : current.end();
+                current = new TimeWindow(current.start(), newEnd);
+            } else {
+                merged.add(current);
+                current = next;
+            }
+        }
+        merged.add(current);
+        return merged;
+    }
+
+    private void applyGroundMatchesToSummary(
+            VenueSummaryDto dto,
+            List<GroundMatch> groundMatches,
+            boolean hasPriceFilter,
+            boolean hasExplicitWindow,
+            LocalTime reqStart,
+            LocalTime reqEnd) {
+
+        dto.setEligibleGroundCount(groundMatches.size());
+        int minPrice = groundMatches.stream().mapToInt(GroundMatch::minPricePaise).min().orElse(0);
+        int maxPrice = groundMatches.stream().mapToInt(GroundMatch::maxPricePaise).max().orElse(0);
+        dto.setStartingPricePaise(minPrice);
+        dto.setStartingPriceDisplay(VenueDiscoveryRepository.formatPaise(minPrice));
+
+        if (hasExplicitWindow && reqStart != null && reqEnd != null) {
+            dto.setAvailabilityNote(groundMatches.size() + " ground" + (groundMatches.size() == 1 ? "" : "s")
+                    + " open " + reqStart + "–" + reqEnd);
+            return;
+        }
+
+        List<TimeWindow> combinedWindows = mergeAdjacentWindows(
+                groundMatches.stream().flatMap(m -> m.windows().stream()).toList()
+        );
+        String windowText = combinedWindows.stream()
+                .limit(2)
+                .map(w -> w.start().format(SLOT_TIME_FMT) + "–" + w.end().format(SLOT_TIME_FMT))
+                .collect(Collectors.joining(", "));
+        if (combinedWindows.size() > 2) {
+            windowText += " (+" + (combinedWindows.size() - 2) + " more)";
+        }
+
+        if (hasPriceFilter) {
+            String priceLabel = minPrice == maxPrice
+                    ? VenueDiscoveryRepository.formatPaise(minPrice)
+                    : VenueDiscoveryRepository.formatPaise(minPrice) + "–" + VenueDiscoveryRepository.formatPaise(maxPrice);
+            dto.setAvailabilityNote(priceLabel + " slots: " + windowText);
+        } else {
+            int totalSlots = groundMatches.stream().mapToInt(GroundMatch::matchingSlotCount).sum();
+            dto.setAvailabilityNote(totalSlots + " slot" + (totalSlots == 1 ? "" : "s") + " open · " + windowText);
+        }
     }
 
     private void sortSummaries(List<VenueSummaryDto> list, SortMode sort, boolean hasLocation) {
@@ -278,8 +519,8 @@ public class DiscoveryService {
         if (req.getLongitude() != null && (req.getLongitude() < -180.0 || req.getLongitude() > 180.0)) {
             throw new IllegalArgumentException("Longitude must be between -180 and 180.");
         }
-        if (req.getRadiusKm() != null && (req.getRadiusKm() < 1.0 || req.getRadiusKm() > 100.0)) {
-            throw new IllegalArgumentException("radiusKm must be between 1 and 100.");
+        if (req.getRadiusKm() != null && (req.getRadiusKm() < 1.0 || req.getRadiusKm() > 500.0)) {
+            throw new IllegalArgumentException("radiusKm must be between 1 and 500.");
         }
         if (req.getMinPricePaise() != null && req.getMinPricePaise() < 0) {
             throw new IllegalArgumentException("minPricePaise must be >= 0.");
@@ -295,16 +536,22 @@ public class DiscoveryService {
         boolean hasDate = req.getDate() != null && !req.getDate().isBlank();
         boolean hasStart = req.getStartTime() != null && !req.getStartTime().isBlank();
         boolean hasEnd = req.getEndTime() != null && !req.getEndTime().isBlank();
-        if (hasDate || hasStart || hasEnd) {
-            if (!(hasDate && hasStart && hasEnd)) {
-                throw new IllegalArgumentException("date, startTime, and endTime must all be provided together.");
-            }
+
+        if (!hasDate && (hasStart || hasEnd)) {
+            throw new IllegalArgumentException("date must be provided when startTime or endTime is specified.");
+        }
+        if (hasStart != hasEnd) {
+            throw new IllegalArgumentException("Both startTime and endTime must be provided together.");
+        }
+        if (hasDate) {
             try {
                 LocalDate.parse(req.getDate().trim());
-                LocalTime s = LocalTime.parse(req.getStartTime().trim());
-                LocalTime e = LocalTime.parse(req.getEndTime().trim());
-                if (!s.isBefore(e)) {
-                    throw new IllegalArgumentException("startTime must be strictly before endTime.");
+                if (hasStart) {
+                    LocalTime s = LocalTime.parse(req.getStartTime().trim());
+                    LocalTime e = LocalTime.parse(req.getEndTime().trim());
+                    if (!s.isBefore(e)) {
+                        throw new IllegalArgumentException("startTime must be strictly before endTime.");
+                    }
                 }
             } catch (DateTimeParseException ex) {
                 throw new IllegalArgumentException("Invalid date (YYYY-MM-DD) or time (HH:mm) format.");

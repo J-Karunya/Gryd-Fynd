@@ -14,8 +14,23 @@ const STATUS_BADGE: Record<RefundStatus, string> = {
 
 const VERIFICATION_LABEL: Record<string, string> = {
   GATEWAY_VERIFIED: 'Gateway Verified',
-  SIMULATED_DEV: 'Simulated Dev Gateway',
-  STAFF_RECORDED: 'Offline Staff Recorded',
+  SIMULATED_DEV: 'Test Gateway',
+  STAFF_RECORDED: 'Venue Staff Recorded',
+};
+
+const STATUS_LABEL: Record<RefundStatus, string> = {
+  REQUESTED: 'Requested',
+  PROCESSING: 'Processing',
+  PROCESSED: 'Processed',
+  FAILED: 'Failed',
+  RECONCILIATION_REQUIRED: 'Under Review',
+};
+
+const METHOD_LABEL: Record<string, string> = {
+  RAZORPAY: 'Razorpay',
+  SIMULATED_GATEWAY: 'Online Gateway',
+  CASH: 'Cash',
+  UPI_OFFLINE: 'UPI (Offline)',
 };
 
 interface RefundStatusTimelineProps {
@@ -62,7 +77,7 @@ export function RefundStatusTimeline({
                   <span
                     className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${badgeCls}`}
                   >
-                    {refund.refundStatus}
+                    {STATUS_LABEL[refund.refundStatus] || refund.refundStatus}
                   </span>
                 </div>
                 <span className="text-sm font-extrabold text-gray-900">
@@ -72,14 +87,14 @@ export function RefundStatusTimeline({
 
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-600">
                 <span>
-                  Method: <strong>{refund.refundMethod}</strong>
+                  Method: <strong>{METHOD_LABEL[refund.refundMethod] || refund.refundMethod}</strong>
                 </span>
                 <span>
                   Verification:{' '}
                   <strong>{VERIFICATION_LABEL[refund.verificationType] || refund.verificationType}</strong>
                 </span>
                 <span>
-                  Reason: <strong>{refund.refundReason}</strong>
+                  Reason: <strong>{refund.refundReason.replace(/_/g, ' ')}</strong>
                 </span>
               </div>
 

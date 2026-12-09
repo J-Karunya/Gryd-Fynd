@@ -1,11 +1,19 @@
 import type { Metadata } from 'next';
+import { Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/providers/AuthProvider';
 
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-jakarta',
+  display: 'swap',
+});
+
 export const metadata: Metadata = {
-  title: 'GrydFynd — Smart Turf Booking & Management',
+  title: 'GrydFynd — Book Sports Turfs & Courts',
   description:
-    'GrydFynd connects players with sports facilities across India. Multi-tenant venue management, real-time calendar, and staff POS.',
+    'Discover sports turfs, indoor courts, and swimming arenas across India with real-time slot booking and venue management.',
 };
 
 export default function RootLayout({
@@ -14,8 +22,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen bg-gray-50 text-gray-900 font-sans antialiased">
+    <html lang="en" className={jakarta.variable}>
+      <body className="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased">
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

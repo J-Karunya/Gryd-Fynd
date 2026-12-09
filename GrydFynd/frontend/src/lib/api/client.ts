@@ -71,6 +71,10 @@ export async function apiFetch<T>(
       };
     }
 
+    if (response.status === 204) {
+      return { ok: true, data: undefined as T, status: response.status };
+    }
+
     const data: T = await response.json();
     return { ok: true, data, status: response.status };
   } catch (err) {

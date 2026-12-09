@@ -345,10 +345,10 @@ export function PosWorkspace() {
       {/* Header bar */}
       <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
         <div>
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-amber-100 text-amber-800">
-            Staff POS Terminal
-          </span>
-          <h1 className="text-xl font-bold text-gray-900 mt-1">Multi-Channel Assisted Booking</h1>
+          <h1 className="text-xl font-bold text-gray-900">Walk-in &amp; Phone Booking</h1>
+          <p className="text-xs text-gray-500 mt-0.5">
+            Select a venue, court, and time slot to book on behalf of a player.
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <CalendarConnectionStatus
@@ -357,18 +357,6 @@ export function PosWorkspace() {
             lastRefreshedAt={null}
             onRetryConnection={retryConnection}
           />
-          <Link
-            href="/staff/bookings"
-            className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50"
-          >
-            Booking History
-          </Link>
-          <Link
-            href="/staff/calendar"
-            className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-50"
-          >
-            Live Calendar
-          </Link>
         </div>
       </div>
 
@@ -380,7 +368,7 @@ export function PosWorkspace() {
                 Booking Confirmed ({createdReceipt.bookingReference})
               </p>
               <p className="text-xs text-emerald-800">
-                Reservation saved in authoritative calendar. Print acknowledgement or create another booking.
+                Slot reserved on your calendar. Print the receipt or create another booking.
               </p>
             </div>
             <button
@@ -388,7 +376,7 @@ export function PosWorkspace() {
               onClick={resetForNextBooking}
               className="px-4 py-2 rounded-lg bg-emerald-700 text-xs font-semibold text-white hover:bg-emerald-800"
             >
-              + New POS Booking
+              + New Booking
             </button>
           </div>
           <BookingReceipt booking={createdReceipt} onClose={resetForNextBooking} />
@@ -401,7 +389,7 @@ export function PosWorkspace() {
               {memberships.length > 0 && (
                 <div>
                   <label htmlFor="pos-tenant" className="block text-xs font-semibold text-gray-600 mb-1">
-                    Facility Tenant
+                    Facility
                   </label>
                   <select
                     id="pos-tenant"
@@ -415,7 +403,7 @@ export function PosWorkspace() {
                   >
                     {memberships.map((m) => (
                       <option key={m.tenantId} value={m.tenantId}>
-                        {m.businessName} ({m.role})
+                        {m.businessName}
                       </option>
                     ))}
                   </select>
@@ -453,18 +441,23 @@ export function PosWorkspace() {
                 <select
                   id="pos-ground"
                   value={selectedGroundId}
+                  disabled={!activeVenue || activeVenue.grounds.length === 0}
                   onChange={(e) => {
                     setSelectedGroundId(e.target.value);
                     setSelectedSlot(null);
                     idempotencyKeyRef.current = newActionKey();
                   }}
-                  className="w-full rounded-lg border border-gray-300 px-2.5 py-2 text-xs font-medium"
+                  className="w-full rounded-lg border border-gray-300 px-2.5 py-2 text-xs font-medium disabled:bg-gray-50"
                 >
-                  {(activeVenue?.grounds || []).map((g) => (
-                    <option key={g.groundId} value={g.groundId}>
-                      {g.name} ({g.sportName})
-                    </option>
-                  ))}
+                  {!activeVenue || activeVenue.grounds.length === 0 ? (
+                    <option value="">No grounds added</option>
+                  ) : (
+                    activeVenue.grounds.map((g) => (
+                      <option key={g.groundId} value={g.groundId}>
+                        {g.name} ({g.sportName})
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
             </div>
@@ -548,12 +541,29 @@ export function PosWorkspace() {
             {/* Slots grid */}
             <div>
               <span className="block text-xs font-semibold text-gray-600 mb-2">
-                Authoritative Slots ({venueTimezone})
+                Available Slots
               </span>
-              {loadingSlots ? (
-                <p className="text-xs text-gray-400 py-8 text-center">Loading ground availability...</p>
+              {!activeVenue || activeVenue.grounds.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-6 text-center space-y-2">
+                  <p className="text-xs font-medium text-gray-700">
+                    No grounds or courts configured for this venue yet.
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Add at least one ground and set operating hours before taking walk-in bookings.
+                  </p>
+                  {selectedVenueId && (
+                    <Link
+                      href={`/owner/venues/${selectedVenueId}`}
+                      className="inline-block mt-1 px-3.5 py-1.5 rounded-lg bg-brand-600 text-xs font-semibold text-white hover:bg-brand-700"
+                    >
+                      Configure Venue Grounds →
+                    </Link>
+                  )}
+                </div>
+              ) : loadingSlots ? (
+                <p className="text-xs text-gray-400 py-8 text-center">Loading slot availability...</p>
               ) : bookableSlots.length === 0 ? (
-                <p className="text-xs text-gray-500 py-8 text-center">No operating schedule slots for this date.</p>
+                <p className="text-xs text-gray-500 py-8 text-center">No available slots for this date.</p>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
                   {bookableSlots.map((slot) => {
@@ -605,7 +615,7 @@ export function PosWorkspace() {
             className="lg:col-span-5 bg-white rounded-xl border border-gray-200 p-5 shadow-xs space-y-4 h-fit"
           >
             <h2 className="text-base font-bold text-gray-900 border-b border-gray-100 pb-2">
-              Customer & Offline Settlement
+              Player &amp; Payment Details
             </h2>
 
             {error && (
@@ -669,7 +679,7 @@ export function PosWorkspace() {
                       : 'bg-white text-gray-700 border-gray-300'
                   }`}
                 >
-                  Guest Customer (No Signup)
+                  Walk-in / Guest Player
                 </button>
                 <button
                   type="button"
@@ -683,7 +693,7 @@ export function PosWorkspace() {
                       : 'bg-white text-gray-700 border-gray-300'
                   }`}
                 >
-                  Registered Account
+                  Existing Player Account
                 </button>
               </div>
 
@@ -699,20 +709,22 @@ export function PosWorkspace() {
                       required
                       value={guestName}
                       onChange={(e) => setGuestName(e.target.value)}
-                      placeholder="Walk-in player"
+                      placeholder="Aarav Sharma"
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
                     />
                   </div>
                   <div>
                     <label htmlFor="pos-guest-phone" className="block text-xs font-semibold text-gray-700 mb-1">
-                      Phone Number *
+                      Phone Number (10 digits) *
                     </label>
                     <input
                       id="pos-guest-phone"
                       type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
                       required
                       value={guestPhone}
-                      onChange={(e) => setGuestPhone(e.target.value)}
+                      onChange={(e) => setGuestPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                       placeholder="9876543210"
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
                     />
@@ -723,9 +735,11 @@ export function PosWorkspace() {
                   <div className="flex gap-2">
                     <input
                       type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
                       value={lookupPhone}
-                      onChange={(e) => setLookupPhone(e.target.value)}
-                      placeholder="Exact registered phone"
+                      onChange={(e) => setLookupPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      placeholder="10-digit registered phone"
                       className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-xs"
                     />
                     <button
@@ -733,7 +747,7 @@ export function PosWorkspace() {
                       onClick={handleLookup}
                       className="px-3.5 py-2 rounded-lg border border-gray-300 bg-gray-50 text-xs font-semibold hover:bg-gray-100"
                     >
-                      Find Exact Match
+                      Find Player
                     </button>
                   </div>
                   {registeredCustomer && (
@@ -796,7 +810,7 @@ export function PosWorkspace() {
                         : 'bg-white text-gray-700 border-gray-300'
                     }`}
                   >
-                    Record Payment Now
+                    Collect Payment Now
                   </button>
                 )}
                 <button
@@ -811,7 +825,7 @@ export function PosWorkspace() {
                       : 'bg-white text-gray-700 border-gray-300'
                   }`}
                 >
-                  Pay Later (Unpaid)
+                  Pay at Venue Later
                 </button>
               </div>
 
@@ -915,14 +929,14 @@ export function PosWorkspace() {
 
             <div>
               <label htmlFor="pos-notes" className="block text-xs font-semibold text-gray-700 mb-1">
-                Operational Notes
+                Notes (Optional)
               </label>
               <input
                 id="pos-notes"
                 type="text"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Optional note for staff / owner"
+                placeholder="Any note for your team"
                 className="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs"
               />
             </div>
@@ -932,7 +946,7 @@ export function PosWorkspace() {
               disabled={submitting || !selectedSlot || !quote}
               className="w-full py-3 rounded-xl bg-brand-600 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-50 shadow-xs"
             >
-              {submitting ? 'Acquiring Confirmed Slot...' : 'Confirm Booking'}
+              {submitting ? 'Confirming Booking...' : 'Confirm Booking'}
             </button>
           </form>
         </div>

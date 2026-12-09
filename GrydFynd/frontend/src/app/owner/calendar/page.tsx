@@ -16,17 +16,17 @@ export default function OwnerCalendarPage() {
           <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
               <div className="flex items-center gap-2 text-xs text-gray-500">
-                <Link href="/owner/dashboard" className="text-brand-600 hover:underline">
-                  Owner Dashboard
+                <Link href="/owner/dashboard" className="text-brand-600 hover:underline font-medium">
+                  ← Back to Owner Dashboard
                 </Link>
                 <span>/</span>
                 <span className="font-semibold text-gray-800">Unified Calendar</span>
               </div>
               <h1 className="text-2xl font-bold text-gray-900 mt-1">
-                Unified Booking & Maintenance Calendar
+                Unified Booking &amp; Maintenance Calendar
               </h1>
               <p className="text-xs text-gray-500">
-                Calendar is King — live projection of authoritative PostgreSQL inventory across all grounds (auto-syncs every 30s).
+                Live schedule of bookings, holds, and maintenance blocks across all your grounds.
               </p>
             </div>
           </div>

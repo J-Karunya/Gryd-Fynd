@@ -145,10 +145,12 @@ export function ReservationDetailsDrawer({
                     {formatTimeInZone(detail.endTime, detail.venueTimezone)} ({detail.durationMinutes} min)
                   </span>
                 </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-gray-500">Reservation ID</span>
-                  <span className="font-mono text-[11px] text-gray-700">{detail.reservationId}</span>
-                </div>
+                {detail.bookingReference && (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-gray-500">Booking Reference</span>
+                    <span className="font-semibold text-gray-900">{detail.bookingReference}</span>
+                  </div>
+                )}
                 {detail.bookingId && (
                   <>
                     <div className="flex justify-between gap-2">
@@ -159,7 +161,15 @@ export function ReservationDetailsDrawer({
                       <>
                         <div className="flex justify-between gap-2">
                           <span className="text-gray-500">Payment Status</span>
-                          <span className="font-bold text-brand-700">{detail.paymentStatus}</span>
+                          <span className="font-bold text-brand-700">
+                            {detail.paymentStatus === 'PAID'
+                              ? 'Paid'
+                              : detail.paymentStatus === 'PARTIALLY_PAID'
+                              ? 'Partially Paid'
+                              : detail.paymentStatus === 'UNPAID'
+                              ? 'Unpaid'
+                              : detail.paymentStatus}
+                          </span>
                         </div>
                         <div className="flex justify-between gap-2">
                           <span className="text-gray-500">Collected / Outstanding</span>

@@ -58,14 +58,14 @@ export function PosBookingHistory() {
     <div className="space-y-4">
       <div className="bg-white rounded-xl border border-gray-200 p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Facility POS Booking History</h1>
-          <p className="text-xs text-gray-500">All reservations across channels (filtered by your permission scope).</p>
+          <h1 className="text-xl font-bold text-gray-900">All Bookings</h1>
+          <p className="text-xs text-gray-500">View reservations across online, walk-in, and phone bookings.</p>
         </div>
         <Link
           href="/staff/pos"
           className="px-4 py-2 rounded-lg bg-brand-600 text-xs font-semibold text-white hover:bg-brand-700"
         >
-          + Open POS Terminal
+          + New Walk-in Booking
         </Link>
       </div>
 

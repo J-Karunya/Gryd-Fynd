@@ -22,8 +22,8 @@ public class VenueSearchRequest {
     private Double latitude;
     private Double longitude;
 
-    @Min(1) @Max(100)
-    private Double radiusKm = 25.0;
+    @Min(1) @Max(500)
+    private Double radiusKm;
 
     @Min(0)
     private Integer minPricePaise;
@@ -66,7 +66,7 @@ public class VenueSearchRequest {
     public void setLongitude(Double longitude) { this.longitude = longitude; }
 
     public Double getRadiusKm() { return radiusKm; }
-    public void setRadiusKm(Double radiusKm) { this.radiusKm = radiusKm != null ? radiusKm : 25.0; }
+    public void setRadiusKm(Double radiusKm) { this.radiusKm = radiusKm; }
 
     public Integer getMinPricePaise() { return minPricePaise; }
     public void setMinPricePaise(Integer minPricePaise) { this.minPricePaise = minPricePaise; }
@@ -100,9 +100,18 @@ public class VenueSearchRequest {
         return latitude != null && longitude != null;
     }
 
-    /** True when date+startTime+endTime all provided — triggers availability-aware mode */
+    /** True when date is provided (with or without explicit start/end time) */
     public boolean isAvailabilityAware() {
-        return date != null && !date.isBlank() && startTime != null && !startTime.isBlank()
-                && endTime != null && !endTime.isBlank();
+        return date != null && !date.isBlank();
+    }
+
+    /** True when explicit time range was requested */
+    public boolean hasTimeWindow() {
+        return startTime != null && !startTime.isBlank() && endTime != null && !endTime.isBlank();
+    }
+
+    /** True when price filter is active */
+    public boolean hasPriceFilter() {
+        return minPricePaise != null || maxPricePaise != null;
     }
 }

@@ -218,7 +218,7 @@ function FinanceReconciliationContent() {
                       )}
                     </td>
                     <td className="py-3 px-4">
-                      <div className="font-semibold text-gray-900">{c.tenantName || c.tenantId}</div>
+                      <div className="font-semibold text-gray-900">{c.tenantName || 'Facility'}</div>
                       <div className="text-[11px] text-gray-500">{c.bookingReference || '-'}</div>
                     </td>
                     <td className="py-3 px-4 max-w-xs">

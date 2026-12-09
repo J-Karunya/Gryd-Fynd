@@ -58,6 +58,9 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Public marketplace discovery
                 .requestMatchers(HttpMethod.GET, "/api/v1/discovery/**").permitAll()
+                // Open Games: private /my & /by-booking require auth, public listing & lobby detail are open
+                .requestMatchers(HttpMethod.GET, "/api/v1/open-games/my", "/api/v1/open-games/by-booking/*").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/v1/open-games", "/api/v1/open-games/*").permitAll()
                 // WebSocket handshake endpoint (STOMP CONNECT enforces strict JWT auth)
                 .requestMatchers("/ws").permitAll()
                 // Public catalogs

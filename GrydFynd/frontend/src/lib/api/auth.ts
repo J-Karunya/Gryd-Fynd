@@ -5,6 +5,8 @@ export async function registerApi(payload: {
   fullName: string;
   email: string;
   password: string;
+  phone?: string;
+  accountRole?: 'CUSTOMER' | 'VENUE_OWNER';
 }): Promise<ApiResponse<UserSummary>> {
   return apiFetch<UserSummary>('/api/v1/auth/register', {
     method: 'POST',

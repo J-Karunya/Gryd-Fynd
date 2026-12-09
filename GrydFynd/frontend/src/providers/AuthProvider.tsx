@@ -5,14 +5,29 @@ import { UserSummary } from '@/types/auth';
 import { setAccessToken } from '@/lib/api/client';
 import { loginApi, registerApi, refreshApi, logoutApi } from '@/lib/api/auth';
 import { getCurrentUserApi } from '@/lib/api/users';
+import { setActivePortal } from '@/lib/auth/roles';
+
+export type SignupRoleOption = 'CUSTOMER' | 'VENUE_OWNER';
+
+interface AuthActionResult {
+  success: boolean;
+  error?: string;
+  user?: UserSummary;
+}
 
 interface AuthContextType {
   user: UserSummary | null;
   accessToken: string | null;
   isLoading: boolean;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
-  register: (fullName: string, email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  login: (email: string, password: string) => Promise<AuthActionResult>;
+  register: (payload: {
+    fullName: string;
+    email: string;
+    password: string;
+    phone: string;
+    accountRole: SignupRoleOption;
+  }) => Promise<AuthActionResult>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   refreshSession: () => Promise<string | null>;
@@ -97,7 +112,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string): Promise<AuthActionResult> => {
     setIsLoading(true);
     try {
       const res = await loginApi({ email, password });
@@ -105,7 +120,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setAccessToken(res.data.accessToken);
         setAccessTokenState(res.data.accessToken);
         setUser(res.data.user);
-        return { success: true };
+        return { success: true, user: res.data.user };
       } else {
         return { success: false, error: res.ok ? undefined : res.error };
       }
@@ -114,25 +129,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const register = useCallback(async (fullName: string, email: string, password: string) => {
-    setIsLoading(true);
-    try {
-      const res = await registerApi({ fullName, email, password });
-      if (res.ok) {
-        const loginRes = await loginApi({ email, password });
-        if (loginRes.ok && loginRes.data) {
-          setAccessToken(loginRes.data.accessToken);
-          setAccessTokenState(loginRes.data.accessToken);
-          setUser(loginRes.data.user);
+  const register = useCallback(
+    async (payload: {
+      fullName: string;
+      email: string;
+      password: string;
+      phone: string;
+      accountRole: SignupRoleOption;
+    }): Promise<AuthActionResult> => {
+      setIsLoading(true);
+      try {
+        const res = await registerApi(payload);
+        if (res.ok) {
+          const loginRes = await loginApi({ email: payload.email, password: payload.password });
+          if (loginRes.ok && loginRes.data) {
+            setAccessToken(loginRes.data.accessToken);
+            setAccessTokenState(loginRes.data.accessToken);
+            setUser(loginRes.data.user);
+            return { success: true, user: loginRes.data.user };
+          }
+          return { success: true };
+        } else {
+          return { success: false, error: res.error };
         }
-        return { success: true };
-      } else {
-        return { success: false, error: res.error };
+      } finally {
+        setIsLoading(false);
       }
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+    },
+    []
+  );
 
   const logout = useCallback(async () => {
     setIsLoading(true);
@@ -141,6 +166,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Continue client cleanup even if API fails
     } finally {
+      setActivePortal(null);
       setAccessToken(null);
       setAccessTokenState(null);
       setUser(null);

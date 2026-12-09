@@ -9,6 +9,19 @@ import { TenantMember, TenantMembership, RoleType } from '@/types/auth';
 import Header from '@/components/ui/Header';
 import Footer from '@/components/ui/Footer';
 
+function formatMemberRole(role: RoleType): string {
+  switch (role) {
+    case 'VENUE_OWNER':
+      return 'Owner';
+    case 'VENUE_MANAGER':
+      return 'Venue Manager';
+    case 'GROUND_STAFF':
+      return 'Ground Staff';
+    default:
+      return role.replace(/_/g, ' ');
+  }
+}
+
 function OwnerDashboardContent() {
   const { user } = useAuth();
   const [selectedTenantId, setSelectedTenantId] = useState<string>('');
@@ -60,7 +73,10 @@ function OwnerDashboardContent() {
     });
 
     if (res.ok) {
-      setActionMessage({ type: 'success', text: `Added ${newStaffEmail} as ${newStaffRole}!` });
+      setActionMessage({
+        type: 'success',
+        text: `Added ${newStaffEmail} as ${formatMemberRole(newStaffRole)}.`,
+      });
       setNewStaffEmail('');
       loadMembers(selectedTenantId);
     } else {
@@ -84,25 +100,50 @@ function OwnerDashboardContent() {
 
   const activeTenant = memberships.find((m: TenantMembership) => m.tenantId === selectedTenantId);
 
+  if (memberships.length === 0) {
+    return (
+      <div className="min-h-screen flex flex-col bg-gray-50">
+        <Header />
+        <main className="flex-grow max-w-2xl w-full mx-auto px-4 py-16 text-center">
+          <div className="bg-white p-8 rounded-2xl border border-gray-200 shadow-sm space-y-4">
+            <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
+              Turf Partner Setup
+            </span>
+            <h1 className="text-2xl font-bold text-gray-900">Set up your first sports facility</h1>
+            <p className="text-sm text-gray-600">
+              Register your business profile first to start adding venues, courts, pricing, and staff.
+            </p>
+            <div className="pt-2">
+              <Link href="/owner/onboarding" className="btn-primary inline-block px-6 py-2.5 text-sm rounded-lg">
+                Start Facility Setup →
+              </Link>
+            </div>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-gray-50">
       <Header />
       <main className="flex-grow max-w-6xl w-full mx-auto px-4 py-8">
-        {/* Top Header & Tenant Selector */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between pb-6 border-b border-gray-200 gap-4">
+        {/* Top Header & Facility Selector */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-6 border-b border-gray-200 gap-4">
           <div>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-100 text-brand-800">
-              Owner Management Suite
+              Owner Dashboard
             </span>
             <h1 className="text-2xl font-bold text-gray-900 mt-1">
-              {activeTenant ? activeTenant.businessName : 'Business Dashboard'}
+              {activeTenant ? activeTenant.businessName : 'Facility Dashboard'}
             </h1>
-            <p className="text-xs text-gray-500 font-mono mt-0.5">
-              Tenant ID: {selectedTenantId || 'N/A'}
+            <p className="text-xs text-gray-500 mt-0.5">
+              Manage your venues, courts, pricing, and facility team.
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             {memberships.length > 1 && (
               <select
                 value={selectedTenantId}
@@ -111,63 +152,30 @@ function OwnerDashboardContent() {
               >
                 {memberships.map((m: TenantMembership) => (
                   <option key={m.tenantId} value={m.tenantId}>
-                    {m.businessName} ({m.role})
+                    {m.businessName}
                   </option>
                 ))}
               </select>
             )}
             <Link
-              href="/owner/calendar"
-              className="btn-primary text-xs px-3.5 py-2 rounded-lg font-medium shadow-sm"
+              href={`/owner/venues/new?tenantId=${selectedTenantId}`}
+              className="btn-primary text-xs px-4 py-2 rounded-lg font-medium shadow-sm"
             >
-              📅 Unified Calendar
-            </Link>
-            <Link
-              href="/owner/refunds"
-              className="btn-secondary text-xs px-3.5 py-2 rounded-lg font-medium shadow-sm"
-            >
-              💸 Refunds & Policy
-            </Link>
-            <Link
-              href="/owner/venues"
-              className="btn-secondary text-xs px-3.5 py-2 rounded-lg font-medium shadow-sm"
-            >
-              🏟️ Manage Venues & Courts
+              + Add Venue
             </Link>
             <Link
               href="/owner/onboarding"
               className="btn-secondary text-xs px-3.5 py-2 rounded-lg font-medium"
             >
-              + Add Another Facility
+              + New Facility
             </Link>
           </div>
-        </div>
-
-        {/* Phase 3 Active Management Banner */}
-        <div className="my-6 p-4 bg-brand-50 border border-brand-200 rounded-xl flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="text-brand-700 text-xl font-bold">🏟️</span>
-            <div>
-              <h4 className="text-sm font-semibold text-brand-900">
-                Phase 3 Active: Venue, Ground & Pricing Management
-              </h4>
-              <p className="text-xs text-brand-700">
-                Configure your physical venues, grounds/courts, weekly operating hours schedules, and integer-paise pricing rules.
-              </p>
-            </div>
-          </div>
-          <Link
-            href={`/owner/venues/new?tenantId=${selectedTenantId}`}
-            className="btn-primary text-xs px-3 py-1.5 rounded-lg whitespace-nowrap ml-4"
-          >
-            + Add Venue
-          </Link>
         </div>
 
         {/* Action Message Alert */}
         {actionMessage && (
           <div
-            className={`mb-6 p-3.5 rounded-lg text-sm border ${
+            className={`mt-6 p-3.5 rounded-lg text-sm border ${
               actionMessage.type === 'success'
                 ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                 : 'bg-red-50 text-red-800 border-red-200'
@@ -177,12 +185,13 @@ function OwnerDashboardContent() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Team Management */}
+        <div className="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Add Staff Form */}
           <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-            <h3 className="text-base font-semibold text-gray-900 mb-1">Add Staff / Manager</h3>
+            <h2 className="text-base font-semibold text-gray-900 mb-1">Add Staff / Manager</h2>
             <p className="text-xs text-gray-500 mb-4">
-              Authorize ground staff to manage walk-ins and bookings for this facility.
+              Invite ground staff or a manager to handle walk-in bookings and schedules.
             </p>
 
             <form onSubmit={handleAddStaff} className="space-y-4">
@@ -191,7 +200,7 @@ function OwnerDashboardContent() {
                 <input
                   type="email"
                   required
-                  placeholder="staff@turf.com"
+                  placeholder="staff@arena.com"
                   value={newStaffEmail}
                   onChange={(e) => setNewStaffEmail(e.target.value)}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
@@ -199,14 +208,14 @@ function OwnerDashboardContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">Assigned Role</label>
+                <label className="block text-xs font-medium text-gray-700 mb-1">Role</label>
                 <select
                   value={newStaffRole}
                   onChange={(e) => setNewStaffRole(e.target.value as RoleType)}
                   className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
                 >
-                  <option value="GROUND_STAFF">GROUND_STAFF (POS & Check-in)</option>
-                  <option value="VENUE_MANAGER">VENUE_MANAGER (Staff & Slot Mgmt)</option>
+                  <option value="GROUND_STAFF">Ground Staff (Walk-ins &amp; Check-in)</option>
+                  <option value="VENUE_MANAGER">Venue Manager (Full Venue Operations)</option>
                 </select>
               </div>
 
@@ -215,7 +224,7 @@ function OwnerDashboardContent() {
                 disabled={isSubmittingStaff}
                 className="w-full btn-primary py-2 text-xs rounded-lg font-medium"
               >
-                {isSubmittingStaff ? 'Inviting...' : 'Assign Role'}
+                {isSubmittingStaff ? 'Assigning...' : 'Add Team Member'}
               </button>
             </form>
           </div>
@@ -224,24 +233,24 @@ function OwnerDashboardContent() {
           <div className="lg:col-span-2 bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h3 className="text-base font-semibold text-gray-900">Tenant Team Members</h3>
-                <p className="text-xs text-gray-500">Users authorized under {activeTenant?.businessName}</p>
+                <h2 className="text-base font-semibold text-gray-900">Team Members</h2>
+                <p className="text-xs text-gray-500">People with access to {activeTenant?.businessName}</p>
               </div>
               <span className="text-xs font-medium bg-gray-100 text-gray-700 px-2.5 py-1 rounded-full">
-                {members.length} Members
+                {members.length} {members.length === 1 ? 'Member' : 'Members'}
               </span>
             </div>
 
             {isLoadingMembers ? (
-              <div className="py-12 text-center text-sm text-gray-400">Loading members...</div>
+              <div className="py-12 text-center text-sm text-gray-400">Loading team members...</div>
             ) : members.length === 0 ? (
-              <div className="py-12 text-center text-sm text-gray-400">No members found.</div>
+              <div className="py-12 text-center text-sm text-gray-400">No team members found.</div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-gray-50 border-b border-gray-200 text-gray-600 uppercase font-medium">
                     <tr>
-                      <th className="py-2.5 px-3">Name & Email</th>
+                      <th className="py-2.5 px-3">Name &amp; Email</th>
                       <th className="py-2.5 px-3">Role</th>
                       <th className="py-2.5 px-3">Status</th>
                       <th className="py-2.5 px-3 text-right">Actions</th>
@@ -264,11 +273,13 @@ function OwnerDashboardContent() {
                                 : 'bg-emerald-100 text-emerald-800'
                             }`}
                           >
-                            {member.role}
+                            {formatMemberRole(member.role)}
                           </span>
                         </td>
                         <td className="py-3 px-3">
-                          <span className="text-emerald-600 font-semibold">{member.membershipStatus}</span>
+                          <span className="text-emerald-600 font-semibold">
+                            {member.membershipStatus === 'ACTIVE' ? 'Active' : member.membershipStatus}
+                          </span>
                         </td>
                         <td className="py-3 px-3 text-right">
                           {member.role !== 'VENUE_OWNER' && (
