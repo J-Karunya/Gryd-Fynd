@@ -9,7 +9,26 @@ import { Venue } from '@/types/venue';
 import { TenantMembership } from '@/types/auth';
 import Header from '@/components/ui/Header';
 import Footer from '@/components/ui/Footer';
-import { BuildingVenueIcon, MapPinIcon, PhoneIcon } from '@/components/ui/Icons';
+import {
+  ArrowRightIcon,
+  BuildingVenueIcon,
+  MapPinIcon,
+  PhoneIcon,
+  PlusIcon,
+} from '@/components/ui/Icons';
+import { StatusPill } from '@/components/ui/StatusPill';
+
+function resolveVenueVisual(venue: Venue): string {
+  const hay = `${venue.name} ${venue.slug}`.toLowerCase();
+  if (hay.includes('aquatic') || hay.includes('swim') || hay.includes('pool')) return '/images/arena-aquatics.jpg';
+  if (hay.includes('badminton') || hay.includes('racquet') || hay.includes('smash')) return '/images/arena-badminton.jpg';
+  if (hay.includes('pickle')) return '/images/arena-pickleball.jpg';
+  if (hay.includes('tennis') || hay.includes('clay')) return '/images/arena-tennis.jpg';
+  if (hay.includes('hoop') || hay.includes('basket')) return '/images/arena-basketball.jpg';
+  if (hay.includes('football') || hay.includes('soccer')) return '/images/arena-football.jpg';
+  if (hay.includes('cricket') || hay.includes('pavilion') || hay.includes('wankhede')) return '/images/arena-cricket.jpg';
+  return '/images/arena-multisport.jpg';
+}
 
 function VenuesContent() {
   const { user } = useAuth();
@@ -48,21 +67,23 @@ function VenuesContent() {
   const activeTenant = memberships.find((m) => m.tenantId === selectedTenantId);
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50">
+    <div className="min-h-screen flex flex-col bg-slate-50">
       <Header />
-      <main className="flex-grow max-w-6xl w-full mx-auto px-4 py-8">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between pb-6 border-b border-gray-200 gap-4">
+      <main className="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between pb-6 border-b border-slate-200 gap-4">
           <div>
-            <div className="flex items-center gap-2">
-              <Link href="/owner/dashboard" className="text-xs text-brand-600 hover:underline">
+            <div className="flex items-center gap-2 text-xs text-slate-500">
+              <Link href="/owner/dashboard" className="text-brand-600 hover:underline font-medium">
                 &larr; Owner Dashboard
               </Link>
+              <span>/</span>
+              <span className="font-semibold text-slate-800">Venues</span>
             </div>
-            <h1 className="text-2xl font-bold text-gray-900 mt-1">
-              Venues & Sports Facilities
+            <h1 className="text-2xl font-bold text-slate-900 mt-1.5">
+              Venues &amp; Sports Facilities
             </h1>
-            <p className="text-xs text-gray-500">
-              Managing locations under {activeTenant?.businessName || 'your business'}
+            <p className="text-xs text-slate-500 mt-0.5">
+              Managing courts, operating hours, and pricing under {activeTenant?.businessName || 'your business'}
             </p>
           </div>
 
@@ -71,7 +92,7 @@ function VenuesContent() {
               <select
                 value={selectedTenantId}
                 onChange={(e) => setSelectedTenantId(e.target.value)}
-                className="bg-white border border-gray-300 rounded-lg text-sm px-3 py-2 font-medium text-gray-700 shadow-sm"
+                className="bg-white border border-slate-300 rounded-xl text-sm px-3.5 py-2 font-medium text-slate-700 shadow-xs"
               >
                 {memberships.map((m) => (
                   <option key={m.tenantId} value={m.tenantId}>
@@ -82,29 +103,34 @@ function VenuesContent() {
             )}
             <Link
               href={`/owner/venues/new?tenantId=${selectedTenantId}`}
-              className="btn-primary text-xs px-4 py-2.5 rounded-lg font-medium shadow-sm"
+              className="btn-primary inline-flex items-center gap-1.5 text-xs px-4 py-2.5 rounded-xl font-semibold shadow-sm"
             >
-              + Add New Venue
+              <PlusIcon className="w-3.5 h-3.5" />
+              Add New Venue
             </Link>
           </div>
         </div>
 
         {/* Venues Grid */}
-        <div className="mt-8">
+        <div className="mt-7">
           {isLoading ? (
-            <div className="py-16 text-center text-sm text-gray-400">Loading venues...</div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-72 rounded-2xl bg-slate-200 animate-pulse" />
+              ))}
+            </div>
           ) : venues.length === 0 ? (
-            <div className="bg-white border border-dashed border-gray-300 rounded-xl p-12 text-center">
+            <div className="bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center">
               <div className="w-12 h-12 bg-brand-50 text-brand-600 rounded-full flex items-center justify-center mx-auto mb-3">
                 <BuildingVenueIcon className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-semibold text-gray-900">No Venues Created Yet</h3>
-              <p className="text-xs text-gray-500 max-w-sm mx-auto mt-1 mb-6">
+              <h3 className="text-base font-semibold text-slate-900">No Venues Created Yet</h3>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-6">
                 Add your first sports facility to begin configuring courts, operating hours, and pricing rules.
               </p>
               <Link
                 href={`/owner/venues/new?tenantId=${selectedTenantId}`}
-                className="btn-primary text-xs px-4 py-2 rounded-lg"
+                className="btn-primary text-xs px-4 py-2 rounded-xl"
               >
                 Create First Venue
               </Link>
@@ -114,70 +140,78 @@ function VenuesContent() {
               {venues.map((venue) => (
                 <div
                   key={venue.id}
-                  className="bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-all flex flex-col justify-between overflow-hidden"
+                  className="group bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:border-brand-300 hover:shadow-md transition-all flex flex-col justify-between overflow-hidden"
                 >
-                  <div className="p-5">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-bold text-gray-900 text-lg">{venue.name}</h3>
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                          venue.venueStatus === 'ACTIVE'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : venue.venueStatus === 'MAINTENANCE'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-gray-100 text-gray-700'
-                        }`}
-                      >
-                        {venue.venueStatus}
-                      </span>
+                  <div>
+                    <div className="relative h-36 bg-slate-900 overflow-hidden">
+                      <img
+                        src={resolveVenueVisual(venue)}
+                        alt={venue.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-slate-900/15 to-transparent" />
+                      <div className="absolute top-3 right-3">
+                        <StatusPill value={venue.venueStatus} className="shadow-sm bg-white/95" />
+                      </div>
+                      <div className="absolute bottom-3 left-3">
+                        <span className="inline-flex items-center rounded-full bg-slate-950/75 backdrop-blur-xs px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                          {venue.groundCount} {venue.groundCount === 1 ? 'Ground / Court' : 'Grounds / Courts'}
+                        </span>
+                      </div>
                     </div>
 
-                    <p className="text-xs text-gray-500 mt-1 line-clamp-2">
-                      {venue.description || 'No description provided.'}
-                    </p>
-
-                    <div className="mt-4 pt-3 border-t border-gray-100 space-y-1.5 text-xs text-gray-600">
-                      <p className="flex items-center gap-1.5">
-                        <MapPinIcon className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
-                        <span>{venue.addressLine1}, {venue.city}</span>
+                    <div className="p-5">
+                      <h3 className="font-bold text-slate-900 text-base leading-snug">{venue.name}</h3>
+                      <p className="text-xs text-slate-500 mt-1 line-clamp-2">
+                        {venue.description || 'Configure courts, operating hours, and booking rules.'}
                       </p>
-                      {venue.contactPhone && (
-                        <p className="flex items-center gap-1.5">
-                          <PhoneIcon className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
-                          <span>{venue.contactPhone}</span>
-                        </p>
-                      )}
-                    </div>
 
-                    {/* Amenities pills */}
-                    {venue.amenities && venue.amenities.length > 0 && (
-                      <div className="mt-3 flex flex-wrap gap-1">
-                        {venue.amenities.slice(0, 3).map((a) => (
-                          <span
-                            key={a.id}
-                            className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 text-gray-600"
-                          >
-                            {a.name}
-                          </span>
-                        ))}
-                        {venue.amenities.length > 3 && (
-                          <span className="px-1.5 py-0.5 text-[10px] text-gray-400">
-                            +{venue.amenities.length - 3} more
-                          </span>
+                      <div className="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-xs text-slate-600">
+                        <p className="flex items-center gap-1.5">
+                          <MapPinIcon className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+                          <span className="truncate">{venue.addressLine1}, {venue.city}</span>
+                        </p>
+                        {venue.contactPhone && (
+                          <p className="flex items-center gap-1.5">
+                            <PhoneIcon className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+                            <span>{venue.contactPhone}</span>
+                          </p>
                         )}
                       </div>
-                    )}
+
+                      {venue.amenities && venue.amenities.length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {venue.amenities.slice(0, 3).map((a) => (
+                            <span
+                              key={a.id}
+                              className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600"
+                            >
+                              {a.name}
+                            </span>
+                          ))}
+                          {venue.amenities.length > 3 && (
+                            <span className="px-1.5 py-0.5 text-[10px] text-slate-400">
+                              +{venue.amenities.length - 3} more
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="px-5 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between">
-                    <span className="text-xs font-semibold text-brand-700">
-                      {venue.groundCount} {venue.groundCount === 1 ? 'Ground / Court' : 'Grounds / Courts'}
-                    </span>
+                  <div className="px-5 py-3 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between">
+                    <Link
+                      href={`/owner/calendar`}
+                      className="text-xs font-medium text-slate-600 hover:text-slate-900"
+                    >
+                      View Schedule
+                    </Link>
                     <Link
                       href={`/owner/venues/${venue.id}`}
-                      className="text-xs font-semibold text-brand-600 hover:text-brand-800"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-800"
                     >
-                      Manage &rarr;
+                      Manage Facility
+                      <ArrowRightIcon className="w-3.5 h-3.5" />
                     </Link>
                   </div>
                 </div>

@@ -14,8 +14,8 @@ const STATUS_BADGE: Record<RefundStatus, string> = {
 
 const VERIFICATION_LABEL: Record<string, string> = {
   GATEWAY_VERIFIED: 'Gateway Verified',
-  SIMULATED_DEV: 'Test Gateway',
-  STAFF_RECORDED: 'Venue Staff Recorded',
+  SIMULATED_DEV: 'Online Gateway',
+  STAFF_RECORDED: 'Recorded at Venue',
 };
 
 const STATUS_LABEL: Record<RefundStatus, string> = {

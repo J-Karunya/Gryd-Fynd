@@ -30,6 +30,7 @@ public class CreateOpenGameRequest {
     private int costSharePaise = 0;
 
     private boolean autoApprove = true;
+    private boolean shareHostPhone = false;
 
     public UUID getBookingId() { return bookingId; }
     public void setBookingId(UUID bookingId) { this.bookingId = bookingId; }
@@ -54,4 +55,7 @@ public class CreateOpenGameRequest {
 
     public boolean isAutoApprove() { return autoApprove; }
     public void setAutoApprove(boolean autoApprove) { this.autoApprove = autoApprove; }
+
+    public boolean isShareHostPhone() { return shareHostPhone; }
+    public void setShareHostPhone(boolean shareHostPhone) { this.shareHostPhone = shareHostPhone; }
 }

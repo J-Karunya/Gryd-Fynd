@@ -8,6 +8,7 @@ import { fetchMyBookings } from '@/lib/api/bookings';
 import type { BookingResponse, BookingListResponse } from '@/types/booking';
 import Header from '@/components/ui/Header';
 import Footer from '@/components/ui/Footer';
+import { BuildingVenueIcon, CalendarIcon, ClockIcon } from '@/components/ui/Icons';
 
 function formatDate(iso: string, timezone?: string | null): string {
   return new Intl.DateTimeFormat('en-IN', {
@@ -23,27 +24,33 @@ function BookingRow({ booking }: { booking: BookingResponse }) {
   return (
     <Link
       href={needsCheckout ? `/checkout/${booking.bookingId}` : `/bookings/${booking.bookingId}`}
-      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-5 py-4 shadow-sm hover:border-green-400 hover:shadow-md transition-all"
+      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-xs hover:border-brand-300 hover:shadow-md transition-all"
     >
-      <div className="space-y-1 flex-1 min-w-0">
+      <div className="space-y-1.5 flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <BookingStatusBadge status={booking.bookingStatus} />
-          <span className="text-xs text-gray-400 font-mono">{booking.bookingReference}</span>
+          <span className="text-xs text-slate-400 font-mono">{booking.bookingReference}</span>
         </div>
-        <p className="text-sm font-bold text-gray-900 truncate">{booking.groundName}</p>
-        <p className="text-xs text-gray-500 truncate">{booking.venueName}</p>
-        <p className="text-xs text-gray-500">
-          {formatDate(booking.startTime, booking.venueTimezone)}
-          {' – '}
-          {new Intl.DateTimeFormat('en-IN', {
-            timeStyle: 'short',
-            timeZone: booking.venueTimezone || 'Asia/Kolkata',
-          }).format(new Date(booking.endTime))}
+        <p className="text-sm font-bold text-slate-900 truncate">{booking.groundName}</p>
+        <p className="flex items-center gap-1.5 text-xs text-slate-500 truncate">
+          <BuildingVenueIcon className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+          <span className="truncate">{booking.venueName}</span>
+        </p>
+        <p className="flex items-center gap-1.5 text-xs text-slate-500">
+          <ClockIcon className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+          <span>
+            {formatDate(booking.startTime, booking.venueTimezone)}
+            {' – '}
+            {new Intl.DateTimeFormat('en-IN', {
+              timeStyle: 'short',
+              timeZone: booking.venueTimezone || 'Asia/Kolkata',
+            }).format(new Date(booking.endTime))}
+          </span>
         </p>
       </div>
       <div className="text-right flex-shrink-0">
-        <p className="text-lg font-extrabold text-green-700">{booking.priceDisplay}</p>
-        <p className="text-xs text-gray-400">{booking.currency}</p>
+        <p className="text-lg font-extrabold text-brand-700">{booking.priceDisplay}</p>
+        <p className="text-xs text-slate-400">{booking.currency}</p>
       </div>
     </Link>
   );
@@ -68,29 +75,30 @@ function BookingsContent() {
   }, [page]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-gray-50">
+    <div className="flex min-h-screen flex-col bg-slate-50">
       <Header />
       <main className="flex-1 py-8">
         <div className="mx-auto max-w-2xl px-4 sm:px-6">
           <div className="mb-6">
-            <div className="mb-2 flex items-center gap-2 text-xs text-gray-500">
-              <Link href="/search" className="text-green-700 hover:underline font-medium">
+            <div className="mb-2 flex items-center gap-2 text-xs text-slate-500">
+              <Link href="/search" className="text-brand-600 hover:underline font-medium">
                 ← Back to Find Venues
               </Link>
               <span>/</span>
-              <span className="font-semibold text-gray-800">My Bookings</span>
+              <span className="font-semibold text-slate-800">My Bookings</span>
             </div>
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h1 className="text-2xl font-extrabold text-gray-900">My Bookings</h1>
+                <h1 className="text-2xl font-extrabold text-slate-900">My Bookings</h1>
                 {data && (
-                  <p className="text-sm text-gray-500 mt-1">{data.totalElements} total booking(s)</p>
+                  <p className="text-sm text-slate-500 mt-1">{data.totalElements} {data.totalElements === 1 ? 'booking' : 'bookings'}</p>
                 )}
               </div>
               <Link
                 href="/open-games"
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
+                <CalendarIcon className="w-3.5 h-3.5 text-brand-600" />
                 Open Games
               </Link>
             </div>

@@ -74,7 +74,7 @@ export function CalendarToolbar({
           {memberships.length > 0 && (
             <div>
               <label htmlFor="cal-tenant-select" className="block text-[10px] font-semibold uppercase tracking-wide text-gray-500">
-                Facility Tenant
+                Facility
               </label>
               <select
                 id="cal-tenant-select"
@@ -84,7 +84,7 @@ export function CalendarToolbar({
               >
                 {memberships.map((m) => (
                   <option key={m.tenantId} value={m.tenantId}>
-                    {m.businessName} ({m.role})
+                    {m.businessName}
                   </option>
                 ))}
               </select>
@@ -93,7 +93,7 @@ export function CalendarToolbar({
 
           <div>
             <label htmlFor="cal-venue-select" className="block text-[10px] font-semibold uppercase tracking-wide text-gray-500">
-              Venue ({venueTimezone})
+              Venue
             </label>
             <select
               id="cal-venue-select"

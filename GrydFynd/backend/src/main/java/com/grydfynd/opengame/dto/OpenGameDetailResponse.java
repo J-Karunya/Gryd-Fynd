@@ -10,6 +10,11 @@ public class OpenGameDetailResponse {
 
     private OpenGameSummaryResponse game;
     private List<ParticipantDto> participants;
+    private List<OpenGameMessageResponse> messages;
+    private boolean viewerIsHost;
+    private boolean viewerIsConfirmed;
+    private boolean viewerCanSeeRoster;
+    private boolean viewerCanSeeContacts;
 
     public OpenGameDetailResponse() {}
 
@@ -24,6 +29,21 @@ public class OpenGameDetailResponse {
     public List<ParticipantDto> getParticipants() { return participants; }
     public void setParticipants(List<ParticipantDto> participants) { this.participants = participants; }
 
+    public List<OpenGameMessageResponse> getMessages() { return messages; }
+    public void setMessages(List<OpenGameMessageResponse> messages) { this.messages = messages; }
+
+    public boolean isViewerIsHost() { return viewerIsHost; }
+    public void setViewerIsHost(boolean viewerIsHost) { this.viewerIsHost = viewerIsHost; }
+
+    public boolean isViewerIsConfirmed() { return viewerIsConfirmed; }
+    public void setViewerIsConfirmed(boolean viewerIsConfirmed) { this.viewerIsConfirmed = viewerIsConfirmed; }
+
+    public boolean isViewerCanSeeRoster() { return viewerCanSeeRoster; }
+    public void setViewerCanSeeRoster(boolean viewerCanSeeRoster) { this.viewerCanSeeRoster = viewerCanSeeRoster; }
+
+    public boolean isViewerCanSeeContacts() { return viewerCanSeeContacts; }
+    public void setViewerCanSeeContacts(boolean viewerCanSeeContacts) { this.viewerCanSeeContacts = viewerCanSeeContacts; }
+
     public static class ParticipantDto {
         private UUID participantId;
         private UUID userId;
@@ -33,6 +53,8 @@ public class OpenGameDetailResponse {
         private int groupSize;
         private ParticipantStatus status;
         private String note;
+        private boolean checkedIn;
+        private Instant checkedInAt;
         private Instant joinedAt;
 
         public UUID getParticipantId() { return participantId; }
@@ -58,6 +80,12 @@ public class OpenGameDetailResponse {
 
         public String getNote() { return note; }
         public void setNote(String note) { this.note = note; }
+
+        public boolean isCheckedIn() { return checkedIn; }
+        public void setCheckedIn(boolean checkedIn) { this.checkedIn = checkedIn; }
+
+        public Instant getCheckedInAt() { return checkedInAt; }
+        public void setCheckedInAt(Instant checkedInAt) { this.checkedInAt = checkedInAt; }
 
         public Instant getJoinedAt() { return joinedAt; }
         public void setJoinedAt(Instant joinedAt) { this.joinedAt = joinedAt; }

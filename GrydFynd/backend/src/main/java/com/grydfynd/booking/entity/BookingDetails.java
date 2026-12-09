@@ -91,6 +91,12 @@ public class BookingDetails {
     @Column(name = "payment_outcome", nullable = false, length = 40)
     private BookingPaymentOutcome paymentOutcome = BookingPaymentOutcome.NONE;
 
+    @Column(name = "attendance_status", nullable = false, length = 30)
+    private String attendanceStatus = "PENDING";
+
+    @Column(name = "attendance_confirmed_at")
+    private Instant attendanceConfirmedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -166,6 +172,12 @@ public class BookingDetails {
 
     public BookingPaymentOutcome getPaymentOutcome() { return paymentOutcome; }
     public void setPaymentOutcome(BookingPaymentOutcome paymentOutcome) { this.paymentOutcome = paymentOutcome; }
+
+    public String getAttendanceStatus() { return attendanceStatus; }
+    public void setAttendanceStatus(String attendanceStatus) { this.attendanceStatus = attendanceStatus; }
+
+    public Instant getAttendanceConfirmedAt() { return attendanceConfirmedAt; }
+    public void setAttendanceConfirmedAt(Instant attendanceConfirmedAt) { this.attendanceConfirmedAt = attendanceConfirmedAt; }
 
     public Instant getCreatedAt() { return createdAt; }
 

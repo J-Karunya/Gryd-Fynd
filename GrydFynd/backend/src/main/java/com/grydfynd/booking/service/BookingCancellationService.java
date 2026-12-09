@@ -15,6 +15,8 @@ import com.grydfynd.common.exception.ResourceNotFoundException;
 import com.grydfynd.inventory.entity.InventoryReservation;
 import com.grydfynd.inventory.enums.ReservationStatus;
 import com.grydfynd.inventory.repository.InventoryReservationRepository;
+import com.grydfynd.opengame.enums.OpenGameStatus;
+import com.grydfynd.opengame.repository.OpenGameRepository;
 import com.grydfynd.payment.entity.PaymentRecord;
 import com.grydfynd.payment.entity.Refund;
 import com.grydfynd.payment.enums.PaymentAttemptStatus;
@@ -58,6 +60,7 @@ public class BookingCancellationService {
     private final CancellationPolicyService cancellationPolicyService;
     private final RefundEligibilityService refundEligibilityService;
     private final RefundOrchestrationService refundOrchestrationService;
+    private final OpenGameRepository openGameRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     public BookingCancellationService(
@@ -72,6 +75,7 @@ public class BookingCancellationService {
             CancellationPolicyService cancellationPolicyService,
             RefundEligibilityService refundEligibilityService,
             RefundOrchestrationService refundOrchestrationService,
+            OpenGameRepository openGameRepository,
             ApplicationEventPublisher eventPublisher) {
         this.txTemplate = new TransactionTemplate(transactionManager);
         this.reservationRepository = reservationRepository;
@@ -84,6 +88,7 @@ public class BookingCancellationService {
         this.cancellationPolicyService = cancellationPolicyService;
         this.refundEligibilityService = refundEligibilityService;
         this.refundOrchestrationService = refundOrchestrationService;
+        this.openGameRepository = openGameRepository;
         this.eventPublisher = eventPublisher;
     }
 
@@ -322,6 +327,17 @@ public class BookingCancellationService {
         booking.setCancelledByUser(actorUser);
         booking.setUpdatedAt(now);
         BookingDetails saved = bookingDetailsRepository.save(booking);
+
+        // Automatically cancel any linked active Open Game so no orphan matches remain open
+        openGameRepository.findByBookingId(saved.getId()).ifPresent(openGame -> {
+            if (openGame.getStatus() == OpenGameStatus.OPEN
+                    || openGame.getStatus() == OpenGameStatus.FULL
+                    || openGame.getStatus() == OpenGameStatus.CLOSED) {
+                openGame.setStatus(OpenGameStatus.CANCELLED);
+                openGame.setStatusReason("Underlying turf booking was cancelled");
+                openGameRepository.save(openGame);
+            }
+        });
 
         String effectiveIdemKey = (idempotencyKey != null && !idempotencyKey.isBlank())
                 ? idempotencyKey.trim()

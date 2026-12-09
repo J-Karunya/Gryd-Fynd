@@ -62,6 +62,24 @@ public class BookingService {
         return toResponse(booking);
     }
 
+    @Transactional
+    public BookingResponse confirmAttendance(UUID bookingId, UUID customerId) {
+        BookingDetails booking = bookingDetailsRepository.findByIdWithFullDetails(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found: " + bookingId));
+
+        if (booking.getCustomer() == null || !booking.getCustomer().getId().equals(customerId)) {
+            throw new SecurityException("Access denied: This booking does not belong to you.");
+        }
+        if (booking.getReservation().getReservationStatus() != ReservationStatus.CONFIRMED) {
+            throw new IllegalStateException("Only confirmed bookings can confirm attendance.");
+        }
+
+        booking.setAttendanceStatus("CONFIRMED_COMING");
+        booking.setAttendanceConfirmedAt(Instant.now());
+        booking.setUpdatedAt(Instant.now());
+        return toResponse(bookingDetailsRepository.save(booking));
+    }
+
     public BookingResponse toResponse(BookingDetails booking) {
         InventoryReservation res = booking.getReservation();
         BookingResponse dto = new BookingResponse();
@@ -87,6 +105,8 @@ public class BookingService {
         dto.setConfirmedAt(booking.getConfirmedAt());
         dto.setCancelledAt(booking.getCancelledAt());
         dto.setCancellationReason(booking.getCancellationReason());
+        dto.setAttendanceStatus(booking.getAttendanceStatus());
+        dto.setAttendanceConfirmedAt(booking.getAttendanceConfirmedAt());
         dto.setCreatedAt(booking.getCreatedAt());
         dto.setServerTime(Instant.now());
 

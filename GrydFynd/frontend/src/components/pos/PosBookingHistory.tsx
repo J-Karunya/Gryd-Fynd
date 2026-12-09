@@ -7,6 +7,8 @@ import type { TenantMembership } from '@/types/auth';
 import type { AssistedBookingResponse } from '@/types/pos';
 import { fetchPosBookings } from '@/lib/api/pos';
 import { formatPaise, formatTimeInZone } from '@/lib/calendar/timezone';
+import { formatStatusLabel } from '@/lib/formatLabels';
+import { StatusPill } from '@/components/ui/StatusPill';
 
 export function PosBookingHistory() {
   const { user } = useAuth();
@@ -169,21 +171,15 @@ export function PosBookingHistory() {
                       <div className="font-medium text-gray-900">{b.customerName || 'Guest'}</div>
                       <div className="text-gray-500">{b.guestCustomer ? 'Guest' : 'Registered'}</div>
                     </td>
-                    <td className="px-4 py-3 font-semibold text-gray-700">{b.bookingSource}</td>
-                    <td className="px-4 py-3 font-semibold text-gray-800">{b.reservationStatus}</td>
+                    <td className="px-4 py-3 text-xs font-medium text-slate-700">
+                      {formatStatusLabel(b.bookingSource)}
+                    </td>
                     <td className="px-4 py-3">
-                      <span
-                        className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          b.paymentStatus === 'PAID'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : b.paymentStatus === 'PARTIALLY_PAID'
-                            ? 'bg-blue-100 text-blue-800'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}
-                      >
-                        {b.paymentStatus}
-                      </span>
-                      <div className="text-[11px] text-gray-500 mt-0.5">
+                      <StatusPill value={b.reservationStatus} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusPill value={b.paymentStatus} />
+                      <div className="text-[11px] text-slate-500 mt-1">
                         {formatPaise(b.collectedPaise)} / {formatPaise(b.priceSnapshotPaise)}
                       </div>
                     </td>

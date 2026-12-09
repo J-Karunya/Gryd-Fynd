@@ -65,6 +65,14 @@ public class OpenGameController {
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
+    @PatchMapping("/open-games/{gameId}")
+    public ResponseEntity<OpenGameDetailResponse> updateOpenGame(
+            @PathVariable UUID gameId,
+            @Valid @RequestBody UpdateOpenGameRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(openGameService.updateOpenGame(gameId, request, principal.getId()));
+    }
+
     @PostMapping("/open-games/{gameId}/join")
     public ResponseEntity<OpenGameDetailResponse> joinOpenGame(
             @PathVariable UUID gameId,
@@ -96,10 +104,57 @@ public class OpenGameController {
         return ResponseEntity.ok(openGameService.cancelOpenGame(gameId, principal.getId()));
     }
 
+    @PostMapping("/open-games/{gameId}/messages")
+    public ResponseEntity<OpenGameDetailResponse> postPlayerMessage(
+            @PathVariable UUID gameId,
+            @Valid @RequestBody OpenGameMessageRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(openGameService.postPlayerMessage(gameId, request, principal.getId()));
+    }
+
     @GetMapping("/tenants/{tenantId}/open-games")
     public ResponseEntity<List<OwnerOpenGameResponse>> getTenantOpenGames(
             @PathVariable UUID tenantId,
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.ok(openGameService.getTenantOpenGames(tenantId, principal.getId()));
+    }
+
+    @GetMapping("/tenants/{tenantId}/open-games/{gameId}")
+    public ResponseEntity<OpenGameDetailResponse> getTenantOpenGameDetail(
+            @PathVariable UUID tenantId,
+            @PathVariable UUID gameId,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(openGameService.getTenantOpenGameDetail(tenantId, gameId, principal.getId()));
+    }
+
+    @PatchMapping("/tenants/{tenantId}/open-games/{gameId}/status")
+    public ResponseEntity<OpenGameDetailResponse> updateTenantOpenGameStatus(
+            @PathVariable UUID tenantId,
+            @PathVariable UUID gameId,
+            @Valid @RequestBody OwnerOpenGameStatusRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(
+                openGameService.updateTenantOpenGameStatus(tenantId, gameId, request, principal.getId()));
+    }
+
+    @PostMapping("/tenants/{tenantId}/open-games/{gameId}/participants/{participantId}/check-in")
+    public ResponseEntity<OpenGameDetailResponse> checkInParticipant(
+            @PathVariable UUID tenantId,
+            @PathVariable UUID gameId,
+            @PathVariable UUID participantId,
+            @RequestBody(required = false) OwnerCheckInRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        OwnerCheckInRequest body = request != null ? request : new OwnerCheckInRequest();
+        return ResponseEntity.ok(
+                openGameService.checkInTenantParticipant(tenantId, gameId, participantId, body, principal.getId()));
+    }
+
+    @PostMapping("/tenants/{tenantId}/open-games/{gameId}/messages")
+    public ResponseEntity<OpenGameDetailResponse> postTenantMessage(
+            @PathVariable UUID tenantId,
+            @PathVariable UUID gameId,
+            @Valid @RequestBody OpenGameMessageRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(openGameService.postTenantMessage(tenantId, gameId, request, principal.getId()));
     }
 }

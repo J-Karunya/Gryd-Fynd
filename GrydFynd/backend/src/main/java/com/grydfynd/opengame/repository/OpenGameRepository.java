@@ -30,4 +30,19 @@ public interface OpenGameRepository extends JpaRepository<OpenGame, UUID> {
            "WHERE g.hostUserId = :userId OR (p.userId = :userId AND p.status <> 'WITHDRAWN') " +
            "ORDER BY g.startTime DESC")
     List<OpenGame> findMyGames(@Param("userId") UUID userId);
+
+    @Query("SELECT DISTINCT g FROM OpenGame g LEFT JOIN OpenGameParticipant p ON p.gameId = g.id " +
+           "WHERE g.id <> :excludeGameId " +
+           "  AND g.status IN ('OPEN', 'FULL', 'CLOSED') " +
+           "  AND g.startTime < :endTime AND g.endTime > :startTime " +
+           "  AND (g.hostUserId = :userId OR (p.userId = :userId AND p.status = 'CONFIRMED'))")
+    List<OpenGame> findOverlappingConfirmedGames(
+            @Param("userId") UUID userId,
+            @Param("excludeGameId") UUID excludeGameId,
+            @Param("startTime") Instant startTime,
+            @Param("endTime") Instant endTime);
+
+    @Query("SELECT g FROM OpenGame g WHERE g.status IN ('OPEN', 'FULL', 'CLOSED') " +
+           "AND g.startTime > :now AND g.startTime <= :horizon ORDER BY g.startTime ASC")
+    List<OpenGame> findUpcomingWithinWindow(@Param("now") Instant now, @Param("horizon") Instant horizon);
 }

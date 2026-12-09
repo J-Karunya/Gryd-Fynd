@@ -1,5 +1,5 @@
 // ============================================================
-// GrydFynd Frontend — API Client Configuration (Phase 2)
+// GrydFynd Frontend — API Client Configuration
 // ============================================================
 
 export function getApiBaseUrl(): string {
@@ -20,6 +20,7 @@ export type ApiResponse<T> =
 
 // In-memory access token storage (stateless XSS protection)
 let inMemoryAccessToken: string | null = null;
+let inflightSilentRefresh: Promise<string | null> | null = null;
 
 export function setAccessToken(token: string | null) {
   inMemoryAccessToken = token;
@@ -29,30 +30,72 @@ export function getAccessToken(): string | null {
   return inMemoryAccessToken;
 }
 
+export async function refreshAccessTokenSilently(): Promise<string | null> {
+  if (inflightSilentRefresh) {
+    return inflightSilentRefresh;
+  }
+
+  inflightSilentRefresh = (async () => {
+    try {
+      const resp = await fetch(`${getApiBaseUrl()}/api/v1/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+      });
+      if (!resp.ok) {
+        return null;
+      }
+      const data = await resp.json();
+      if (data && typeof data.accessToken === 'string') {
+        inMemoryAccessToken = data.accessToken;
+        return data.accessToken;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      inflightSilentRefresh = null;
+    }
+  })();
+
+  return inflightSilentRefresh;
+}
+
 /**
  * Base fetch wrapper.
- * Automatically attaches Authorization header if token exists.
- * Sends cookies with credentials: 'include'.
+ * Automatically attaches Authorization header if token exists and silently refreshes
+ * expired access tokens once via the HttpOnly refreshToken cookie on 401 responses.
  */
 export async function apiFetch<T>(
   path: string,
   options?: RequestInit
 ): Promise<ApiResponse<T>> {
   try {
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      ...(options?.headers as Record<string, string>),
+    const isAuthEndpoint = path.startsWith('/api/v1/auth/');
+    const makeRequest = (tokenOverride?: string | null) => {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        ...(options?.headers as Record<string, string>),
+      };
+      const effectiveToken = tokenOverride !== undefined ? tokenOverride : inMemoryAccessToken;
+      if (effectiveToken && !headers['Authorization']) {
+        headers['Authorization'] = `Bearer ${effectiveToken}`;
+      }
+      return fetch(`${getApiBaseUrl()}${path}`, {
+        ...options,
+        headers,
+        credentials: 'include',
+      });
     };
 
-    if (inMemoryAccessToken && !headers['Authorization']) {
-      headers['Authorization'] = `Bearer ${inMemoryAccessToken}`;
-    }
+    let response = await makeRequest();
 
-    const response = await fetch(`${getApiBaseUrl()}${path}`, {
-      ...options,
-      headers,
-      credentials: 'include', // Sends HttpOnly refresh cookies
-    });
+    if (response.status === 401 && !isAuthEndpoint) {
+      const refreshedToken = await refreshAccessTokenSilently();
+      if (refreshedToken) {
+        response = await makeRequest(refreshedToken);
+      }
+    }
 
     if (!response.ok) {
       let errorMessage = `HTTP ${response.status}: ${response.statusText}`;

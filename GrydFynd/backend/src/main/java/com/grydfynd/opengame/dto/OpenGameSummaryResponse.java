@@ -30,12 +30,16 @@ public class OpenGameSummaryResponse {
     private int costSharePaise;
     private String costShareDisplay;
     private boolean autoApprove;
+    private boolean shareHostPhone;
+    private boolean lockedByHost;
+    private String statusReason;
     private OpenGameStatus status;
     private Instant startTime;
     private Instant endTime;
     private String timezone;
     private UUID hostUserId;
     private String hostName;
+    private String hostPhone;
     private ParticipantStatus myStatus;
     private String myRole;
     private Integer myGroupSize;
@@ -103,6 +107,15 @@ public class OpenGameSummaryResponse {
     public boolean isAutoApprove() { return autoApprove; }
     public void setAutoApprove(boolean autoApprove) { this.autoApprove = autoApprove; }
 
+    public boolean isShareHostPhone() { return shareHostPhone; }
+    public void setShareHostPhone(boolean shareHostPhone) { this.shareHostPhone = shareHostPhone; }
+
+    public boolean isLockedByHost() { return lockedByHost; }
+    public void setLockedByHost(boolean lockedByHost) { this.lockedByHost = lockedByHost; }
+
+    public String getStatusReason() { return statusReason; }
+    public void setStatusReason(String statusReason) { this.statusReason = statusReason; }
+
     public OpenGameStatus getStatus() { return status; }
     public void setStatus(OpenGameStatus status) { this.status = status; }
 
@@ -120,6 +133,9 @@ public class OpenGameSummaryResponse {
 
     public String getHostName() { return hostName; }
     public void setHostName(String hostName) { this.hostName = hostName; }
+
+    public String getHostPhone() { return hostPhone; }
+    public void setHostPhone(String hostPhone) { this.hostPhone = hostPhone; }
 
     public ParticipantStatus getMyStatus() { return myStatus; }
     public void setMyStatus(ParticipantStatus myStatus) { this.myStatus = myStatus; }
