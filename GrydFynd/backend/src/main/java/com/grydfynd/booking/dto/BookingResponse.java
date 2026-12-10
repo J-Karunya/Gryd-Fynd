@@ -28,6 +28,8 @@ public class BookingResponse {
     private Instant confirmedAt;
     private Instant cancelledAt;
     private String cancellationReason;
+    private String attendanceStatus;
+    private Instant attendanceConfirmedAt;
     private boolean cancellable;
     private Instant createdAt;
 
@@ -100,6 +102,12 @@ public class BookingResponse {
 
     public String getCancellationReason() { return cancellationReason; }
     public void setCancellationReason(String cancellationReason) { this.cancellationReason = cancellationReason; }
+
+    public String getAttendanceStatus() { return attendanceStatus; }
+    public void setAttendanceStatus(String attendanceStatus) { this.attendanceStatus = attendanceStatus; }
+
+    public Instant getAttendanceConfirmedAt() { return attendanceConfirmedAt; }
+    public void setAttendanceConfirmedAt(Instant attendanceConfirmedAt) { this.attendanceConfirmedAt = attendanceConfirmedAt; }
 
     public boolean isCancellable() { return cancellable; }
     public void setCancellable(boolean cancellable) { this.cancellable = cancellable; }

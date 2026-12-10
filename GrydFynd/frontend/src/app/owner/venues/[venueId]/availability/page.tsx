@@ -14,6 +14,8 @@ import Footer from '@/components/ui/Footer';
 import { AvailabilityGrid } from '@/components/availability/AvailabilityGrid';
 import { AvailabilityLegend } from '@/components/availability/AvailabilityLegend';
 import { DateSelector } from '@/components/availability/DateSelector';
+import { RefreshIcon } from '@/components/ui/Icons';
+import { formatStatusLabel } from '@/lib/formatLabels';
 
 function OwnerAvailabilityContent() {
   const params = useParams();
@@ -148,7 +150,7 @@ function OwnerAvailabilityContent() {
                   >
                     {grounds.map((g) => (
                       <option key={g.id} value={g.id}>
-                        {g.name} ({g.sport?.name ?? 'Sport'} • {g.groundStatus})
+                        {g.name} ({g.sport?.name ?? 'Sport'} · {formatStatusLabel(g.groundStatus)})
                       </option>
                     ))}
                   </select>
@@ -164,9 +166,10 @@ function OwnerAvailabilityContent() {
                 <button
                   onClick={loadAvailability}
                   disabled={isSlotLoading}
-                  className="rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                 >
-                  {isSlotLoading ? 'Refreshing...' : '🔄 Refresh'}
+                  <RefreshIcon className={`w-4 h-4 ${isSlotLoading ? 'animate-spin' : ''}`} />
+                  {isSlotLoading ? 'Refreshing...' : 'Refresh'}
                 </button>
               </div>
 

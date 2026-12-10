@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 public class JoinOpenGameRequest {
 
     @Min(value = 1, message = "Group size must be at least 1")
-    @Max(value = 10, message = "Group size cannot exceed 10")
+    @Max(value = 20, message = "Group size cannot exceed 20")
     private int groupSize = 1;
 
     @Size(max = 255, message = "Note must be at most 255 characters")

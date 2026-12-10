@@ -1,4 +1,10 @@
-import { apiFetch, getAccessToken, getApiBaseUrl, type ApiResponse } from '@/lib/api/client';
+import {
+  apiFetch,
+  getAccessToken,
+  getApiBaseUrl,
+  refreshAccessTokenSilently,
+  type ApiResponse,
+} from '@/lib/api/client';
 import type {
   AccountingIntegrityReport,
   BackfillReport,
@@ -30,16 +36,22 @@ export async function downloadFinancialDocumentPdf(
   documentNumber: string
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
-    const token = getAccessToken();
-    const headers: Record<string, string> = {};
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+    const doDownload = (tok: string | null) => {
+      const headers: Record<string, string> = {};
+      if (tok) headers['Authorization'] = `Bearer ${tok}`;
+      return fetch(`${getApiBaseUrl()}/api/v1/documents/${documentId}/download`, {
+        method: 'GET',
+        headers,
+        credentials: 'include',
+      });
+    };
+    let resp = await doDownload(getAccessToken());
+    if (resp.status === 401) {
+      const refreshed = await refreshAccessTokenSilently();
+      if (refreshed) {
+        resp = await doDownload(refreshed);
+      }
     }
-    const resp = await fetch(`${getApiBaseUrl()}/api/v1/documents/${documentId}/download`, {
-      method: 'GET',
-      headers,
-      credentials: 'include',
-    });
     if (!resp.ok) {
       let msg = `HTTP ${resp.status}`;
       try {

@@ -101,6 +101,7 @@ export default function Footer() {
                   <Link href="/search" className="hover:text-brand-600 transition-colors w-fit">Find Venues</Link>
                   <Link href="/open-games" className="hover:text-brand-600 transition-colors w-fit">Open Games</Link>
                   <Link href="/bookings" className="hover:text-brand-600 transition-colors w-fit">My Bookings</Link>
+                  <Link href="/notifications" className="hover:text-brand-600 transition-colors w-fit">Notifications</Link>
                   <Link href="/account" className="hover:text-brand-600 transition-colors w-fit">My Account</Link>
                 </div>
               </div>

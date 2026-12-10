@@ -11,10 +11,10 @@
 services:
 
   # ----------------------------------------------------------
-  # PostgreSQL 16 — Authoritative persistent data store
+  # PostgreSQL 16 + PostGIS — Authoritative persistent data store
   # ----------------------------------------------------------
   db:
-    image: postgres:16-alpine
+    image: postgis/postgis:16-3.4
     container_name: grydfynd_postgres
     restart: unless-stopped
     environment:

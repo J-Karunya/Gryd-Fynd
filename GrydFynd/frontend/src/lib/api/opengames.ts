@@ -3,9 +3,11 @@ import type {
   CreateOpenGameInput,
   JoinOpenGameInput,
   OpenGameDetail,
+  OpenGameStatus,
   OpenGameSummary,
   OwnerOpenGame,
   SkillLevel,
+  UpdateOpenGameInput,
 } from '@/types/opengame';
 
 export async function listOpenGames(filters?: {
@@ -40,6 +42,16 @@ export async function createOpenGame(
 ): Promise<ApiResponse<OpenGameDetail>> {
   return apiFetch<OpenGameDetail>('/api/v1/open-games', {
     method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function updateOpenGame(
+  gameId: string,
+  payload: UpdateOpenGameInput
+): Promise<ApiResponse<OpenGameDetail>> {
+  return apiFetch<OpenGameDetail>(`/api/v1/open-games/${gameId}`, {
+    method: 'PATCH',
     body: JSON.stringify(payload),
   });
 }
@@ -80,8 +92,63 @@ export async function cancelOpenGame(gameId: string): Promise<ApiResponse<OpenGa
   });
 }
 
+export async function postOpenGameMessage(
+  gameId: string,
+  message: string
+): Promise<ApiResponse<OpenGameDetail>> {
+  return apiFetch<OpenGameDetail>(`/api/v1/open-games/${gameId}/messages`, {
+    method: 'POST',
+    body: JSON.stringify({ message }),
+  });
+}
+
 export async function fetchTenantOpenGames(
   tenantId: string
 ): Promise<ApiResponse<OwnerOpenGame[]>> {
   return apiFetch<OwnerOpenGame[]>(`/api/v1/tenants/${tenantId}/open-games`);
+}
+
+export async function fetchTenantOpenGameDetail(
+  tenantId: string,
+  gameId: string
+): Promise<ApiResponse<OpenGameDetail>> {
+  return apiFetch<OpenGameDetail>(`/api/v1/tenants/${tenantId}/open-games/${gameId}`);
+}
+
+export async function updateTenantOpenGameStatus(
+  tenantId: string,
+  gameId: string,
+  status: OpenGameStatus,
+  reason?: string
+): Promise<ApiResponse<OpenGameDetail>> {
+  return apiFetch<OpenGameDetail>(`/api/v1/tenants/${tenantId}/open-games/${gameId}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status, reason: reason?.trim() || undefined }),
+  });
+}
+
+export async function checkInTenantParticipant(
+  tenantId: string,
+  gameId: string,
+  participantId: string,
+  checkedIn: boolean
+): Promise<ApiResponse<OpenGameDetail>> {
+  return apiFetch<OpenGameDetail>(
+    `/api/v1/tenants/${tenantId}/open-games/${gameId}/participants/${participantId}/check-in`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ checkedIn }),
+    }
+  );
+}
+
+export async function postTenantOpenGameMessage(
+  tenantId: string,
+  gameId: string,
+  message: string
+): Promise<ApiResponse<OpenGameDetail>> {
+  return apiFetch<OpenGameDetail>(`/api/v1/tenants/${tenantId}/open-games/${gameId}/messages`, {
+    method: 'POST',
+    body: JSON.stringify({ message }),
+  });
 }

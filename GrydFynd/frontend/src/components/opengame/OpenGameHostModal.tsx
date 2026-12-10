@@ -43,6 +43,7 @@ export function OpenGameHostModal({
   const [hostGroupSize, setHostGroupSize] = useState<number>(2);
   const [costShareInr, setCostShareInr] = useState<string>('150');
   const [autoApprove, setAutoApprove] = useState<boolean>(true);
+  const [shareHostPhone, setShareHostPhone] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -71,6 +72,7 @@ export function OpenGameHostModal({
       hostGroupSize,
       costSharePaise: Number.isFinite(parsedShare) ? parsedShare : 0,
       autoApprove,
+      shareHostPhone,
     });
     setSubmitting(false);
 
@@ -257,6 +259,21 @@ export function OpenGameHostModal({
                 Instant confirmation for players
               </strong>
               When disabled, players send a join request that you approve from the lobby.
+            </span>
+          </label>
+
+          <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={shareHostPhone}
+              onChange={(e) => setShareHostPhone(e.target.checked)}
+              className="mt-0.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+            />
+            <span className="text-xs text-slate-700">
+              <strong className="font-semibold text-slate-900 block">
+                Share my phone number with confirmed players
+              </strong>
+              Optional. Co-player phone numbers are always hidden from other guests for privacy; everyone can coordinate in the match lobby chat.
             </span>
           </label>
 

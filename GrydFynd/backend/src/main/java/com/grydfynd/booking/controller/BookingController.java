@@ -136,4 +136,12 @@ public class BookingController {
         BookingResponse response = bookingService.getBookingDetail(bookingId, principal.getId());
         return ResponseEntity.ok(response);
     }
+
+    @PostMapping("/{bookingId}/confirm-attendance")
+    public ResponseEntity<BookingResponse> confirmAttendance(
+            @PathVariable UUID bookingId,
+            @AuthenticationPrincipal UserPrincipal principal) {
+
+        return ResponseEntity.ok(bookingService.confirmAttendance(bookingId, principal.getId()));
+    }
 }

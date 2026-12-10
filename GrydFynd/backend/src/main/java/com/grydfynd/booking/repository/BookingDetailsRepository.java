@@ -74,4 +74,36 @@ public interface BookingDetailsRepository extends JpaRepository<BookingDetails, 
         WHERE r.id = :reservationId
         """)
     Optional<BookingDetails> findByReservationIdWithFullDetails(@Param("reservationId") UUID reservationId);
+
+    @Query("""
+        SELECT bd FROM BookingDetails bd
+        JOIN FETCH bd.reservation r
+        JOIN FETCH r.ground g
+        JOIN FETCH g.venue v
+        WHERE bd.customer.id = :customerId
+          AND r.reservationStatus = com.grydfynd.inventory.enums.ReservationStatus.CONFIRMED
+          AND r.startTime > :now
+          AND r.startTime <= :horizon
+        ORDER BY r.startTime ASC
+        """)
+    java.util.List<BookingDetails> findUpcomingConfirmedByCustomerId(
+        @Param("customerId") UUID customerId,
+        @Param("now") java.time.Instant now,
+        @Param("horizon") java.time.Instant horizon
+    );
+
+    @Query("""
+        SELECT bd FROM BookingDetails bd
+        JOIN FETCH bd.reservation r
+        JOIN FETCH r.ground g
+        JOIN FETCH g.venue v
+        JOIN FETCH bd.customer c
+        WHERE r.reservationStatus = com.grydfynd.inventory.enums.ReservationStatus.CONFIRMED
+          AND r.startTime > :now
+          AND r.startTime <= :horizon
+        """)
+    java.util.List<BookingDetails> findAllUpcomingConfirmedForReminders(
+        @Param("now") java.time.Instant now,
+        @Param("horizon") java.time.Instant horizon
+    );
 }

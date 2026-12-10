@@ -13,6 +13,7 @@ import {
   PortalMode,
   resolveUserPortal,
 } from '@/lib/auth/roles';
+import { PlayerNotificationBell } from '@/components/ui/PlayerNotificationBell';
 
 interface NavLinkItem {
   href: string;
@@ -128,7 +129,8 @@ export default function Header() {
       primaryLinks.push(
         { href: '/owner/dashboard', label: 'Dashboard', tone: 'green' },
         { href: '/owner/venues', label: 'Venues', tone: 'green' },
-        { href: '/owner/calendar', label: 'Calendar', tone: 'green' }
+        { href: '/owner/calendar', label: 'Calendar', tone: 'green' },
+        { href: '/owner/open-games', label: 'Open Games', tone: 'blue' }
       );
       bookingsLinks.push(
         {
@@ -142,12 +144,6 @@ export default function Header() {
           label: 'Walk-in / Phone Booking',
           description: 'Record offline, phone, or WhatsApp bookings',
           tone: 'amber',
-        },
-        {
-          href: '/owner/open-games',
-          label: 'Open Games at Venues',
-          description: 'Track player-hosted group matches & arrivals',
-          tone: 'blue',
         }
       );
 
@@ -427,10 +423,11 @@ export default function Header() {
             )}
           </nav>
 
-          {/* Right: Auth CTA / Account Pill + Role Badge + Mobile Toggle */}
+          {/* Right: Auth CTA / Notification Bell / Account Pill + Mobile Toggle */}
           <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
             {isAuthenticated && user ? (
               <div className="flex items-center gap-2">
+                {portal === 'PLAYER' && <PlayerNotificationBell />}
                 <Link
                   href="/account"
                   className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-xs font-medium text-slate-800 transition-all"

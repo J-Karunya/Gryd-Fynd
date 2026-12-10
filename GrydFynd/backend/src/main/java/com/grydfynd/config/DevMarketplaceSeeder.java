@@ -179,10 +179,59 @@ public class DevMarketplaceSeeder implements ApplicationRunner {
                 seededCount++;
             }
         }
+        seededCount += ensureCustomTenantArenas("Greenfield Sports Arena", sports, amenities);
         log.info("DevMarketplaceSeeder completed (newArenasSeeded={}, publishedVenuesTotal={})",
                 seededCount,
                 jdbc.queryForObject("SELECT COUNT(*) FROM venues WHERE is_published = TRUE AND deleted_at IS NULL",
                         new MapSqlParameterSource(), Long.class));
+    }
+
+    private int ensureCustomTenantArenas(String businessName, Map<String, UUID> sports, Map<String, UUID> amenities) {
+        UUID defaultOwnerId = ensureOwnerUser(
+                "rohan@gmail.com", "Rohan Sharma", "Owner@123", "+919845000111");
+        UUID customTenantId = ensureTenantForOwner(
+                defaultOwnerId, businessName, "contact@greenfieldarena.in");
+
+        List<ArenaSeed> greenfieldArenas = List.of(
+                new ArenaSeed(
+                        "greenfield-turf-pavilion-bengaluru",
+                        "Greenfield Turf & Cricket Pavilion",
+                        "Floodlit 7v7 FIFA football pitch, enclosed box cricket cage, and high-speed practice nets with cafe lounge.",
+                        "24 Outer Ring Road, Bellandur", "Bengaluru", "Karnataka", "560103",
+                        new BigDecimal("12.9279000"), new BigDecimal("77.6762000"),
+                        "+91 9845011220", "bellandur@greenfieldarena.in",
+                        "/images/arena-cricket.jpg",
+                        List.of("PARKING", "FLOODLIGHTS", "CHANGING_ROOMS", "DRINKING_WATER", "CAFETERIA", "FIRST_AID"),
+                        List.of(
+                                new GroundSeed("Arena A — 7v7 Football Turf", "FOOTBALL", "OUTDOOR", "FIFA Quality Pro Turf", 14, 60, 110000, 140000, 180000),
+                                new GroundSeed("Pavilion Box Cricket Cage", "CRICKET", "OUTDOOR", "Shock-Absorbing Turf", 16, 60, 100000, 130000, 165000),
+                                new GroundSeed("Practice Cricket Net 1", "CRICKET", "OUTDOOR", "Astro Practice Mat", 6, 45, 60000, 75000, 90000)
+                        )
+                ),
+                new ArenaSeed(
+                        "greenfield-racquet-club-bengaluru",
+                        "Greenfield Indoor Racquet Club",
+                        "Air-cooled BWF teakwood badminton courts and floodlit rooftop pickleball bays in South Bengaluru.",
+                        "88 HSR Layout Sector 2", "Bengaluru", "Karnataka", "560102",
+                        new BigDecimal("12.9121000"), new BigDecimal("77.6446000"),
+                        "+91 9845099880", "hsr@greenfieldarena.in",
+                        "/images/arena-badminton.jpg",
+                        List.of("PARKING", "CHANGING_ROOMS", "WASHROOMS", "EQUIPMENT_RENTAL", "LOCKERS", "WIFI"),
+                        List.of(
+                                new GroundSeed("BWF Maple Court 1", "BADMINTON", "INDOOR", "Cushioned Maple Hardwood", 4, 60, 45000, 60000, 75000),
+                                new GroundSeed("BWF Maple Court 2", "BADMINTON", "INDOOR", "Yonex Synthetic Mat", 4, 60, 45000, 60000, 75000),
+                                new GroundSeed("Rooftop Pickleball Bay", "PICKLEBALL", "OUTDOOR", "Pro Cushion Acrylic", 4, 60, 55000, 75000, 95000)
+                        )
+                )
+        );
+
+        int count = 0;
+        for (ArenaSeed arena : greenfieldArenas) {
+            if (ensureArena(customTenantId, arena, sports, amenities)) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private void enhanceSuperArenaIfPresent(Map<String, UUID> sports, Map<String, UUID> amenities) {
@@ -383,7 +432,11 @@ public class DevMarketplaceSeeder implements ApplicationRunner {
     }
 
     private UUID ensureDemoOwnerUser() {
-        String email = "demo-partner@grydfynd.in";
+        return ensureOwnerUser(
+                "demo-partner@grydfynd.in", "GrydFynd Partner Demo", "DemoPass@123", "+919845000222");
+    }
+
+    private UUID ensureOwnerUser(String email, String fullName, String rawPassword, String phone) {
         List<Map<String, Object>> users = jdbc.queryForList(
                 "SELECT id FROM users WHERE lower(email) = lower(:email) AND deleted_at IS NULL",
                 new MapSqlParameterSource("email", email));
@@ -391,12 +444,14 @@ public class DevMarketplaceSeeder implements ApplicationRunner {
         if (users.isEmpty()) {
             userId = UUID.randomUUID();
             jdbc.update("""
-                    INSERT INTO users (id, email, full_name, password_hash, email_verified, account_status, created_at, updated_at)
-                    VALUES (:id, :email, 'GrydFynd Partner Demo', :hash, TRUE, 'ACTIVE', now(), now())
+                    INSERT INTO users (id, email, full_name, password_hash, phone, email_verified, phone_verified, account_status, created_at, updated_at)
+                    VALUES (:id, :email, :fullName, :hash, :phone, TRUE, TRUE, 'ACTIVE', now(), now())
                     """, new MapSqlParameterSource()
                     .addValue("id", userId)
                     .addValue("email", email)
-                    .addValue("hash", passwordEncoder.encode("DemoPass@123")));
+                    .addValue("fullName", fullName)
+                    .addValue("hash", passwordEncoder.encode(rawPassword))
+                    .addValue("phone", phone));
         } else {
             userId = (UUID) users.get(0).get("id");
         }
@@ -409,29 +464,35 @@ public class DevMarketplaceSeeder implements ApplicationRunner {
     }
 
     private UUID ensureShowcaseTenant(UUID ownerId) {
-        String businessName = "GrydFynd Showcase Arenas";
+        return ensureTenantForOwner(ownerId, "GrydFynd Showcase Arenas", "partners@grydfynd.in");
+    }
+
+    private UUID ensureTenantForOwner(UUID ownerId, String businessName, String businessEmail) {
         List<Map<String, Object>> existing = jdbc.queryForList(
-                "SELECT id FROM tenants WHERE business_name = :name AND deleted_at IS NULL",
+                "SELECT id, owner_user_id FROM tenants WHERE business_name = :name AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1",
                 new MapSqlParameterSource("name", businessName));
         UUID tenantId;
+        UUID resolvedOwnerId = ownerId;
         if (existing.isEmpty()) {
             tenantId = UUID.randomUUID();
             jdbc.update("""
                     INSERT INTO tenants (id, owner_user_id, business_name, business_email, city, state, tenant_status, created_at, updated_at)
-                    VALUES (:id, :ownerId, :name, 'partners@grydfynd.in', 'Bengaluru', 'Karnataka', 'ACTIVE', now(), now())
+                    VALUES (:id, :ownerId, :name, :bizEmail, 'Bengaluru', 'Karnataka', 'ACTIVE', now(), now())
                     """, new MapSqlParameterSource()
                     .addValue("id", tenantId)
                     .addValue("ownerId", ownerId)
-                    .addValue("name", businessName));
+                    .addValue("name", businessName)
+                    .addValue("bizEmail", businessEmail));
         } else {
             tenantId = (UUID) existing.get(0).get("id");
+            resolvedOwnerId = (UUID) existing.get(0).get("owner_user_id");
         }
 
         jdbc.update("""
                 INSERT INTO tenant_memberships (id, tenant_id, user_id, role, membership_status, can_collect_offline_payments, created_at, updated_at)
                 VALUES (uuid_generate_v4(), :tenantId, :ownerId, 'VENUE_OWNER', 'ACTIVE', TRUE, now(), now())
                 ON CONFLICT (tenant_id, user_id) DO NOTHING
-                """, new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("ownerId", ownerId));
+                """, new MapSqlParameterSource().addValue("tenantId", tenantId).addValue("ownerId", resolvedOwnerId));
 
         jdbc.update("""
                 INSERT INTO tenant_billing_configs (id, tenant_id, created_at, updated_at)

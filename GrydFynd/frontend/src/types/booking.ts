@@ -41,6 +41,8 @@ export interface BookingResponse {
   confirmedAt: string | null;
   cancelledAt: string | null;
   cancellationReason: string | null;
+  attendanceStatus?: string | null;
+  attendanceConfirmedAt?: string | null;
   cancellable: boolean;
   createdAt: string;
   serverTime: string;

@@ -1,8 +1,11 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { fetchCalendarEventDetail } from '@/lib/api/calendar';
+import { fetchOpenGameByBookingId } from '@/lib/api/opengames';
 import type { CalendarEventDetail } from '@/types/calendar';
+import type { OpenGameSummary } from '@/types/opengame';
 import { formatPaise, formatTimeInZone } from '@/lib/calendar/timezone';
 import { SOURCE_LABELS, STATUS_STYLES } from './CalendarEvent';
 
@@ -26,6 +29,7 @@ export function ReservationDetailsDrawer({
   onReleaseMaintenance,
 }: ReservationDetailsDrawerProps) {
   const [detail, setDetail] = useState<CalendarEventDetail | null>(null);
+  const [openGame, setOpenGame] = useState<OpenGameSummary | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const loadedReservationIdRef = React.useRef<string | null>(null);
@@ -34,6 +38,7 @@ export function ReservationDetailsDrawer({
     if (!reservationId || !tenantId) {
       loadedReservationIdRef.current = null;
       setDetail(null);
+      setOpenGame(null);
       setError(null);
       return;
     }
@@ -49,6 +54,14 @@ export function ReservationDetailsDrawer({
       if (res.ok && res.data) {
         loadedReservationIdRef.current = reservationId;
         setDetail(res.data);
+        if (res.data.bookingId) {
+          const ogRes = await fetchOpenGameByBookingId(res.data.bookingId);
+          if (!cancelled) {
+            setOpenGame(ogRes.ok && ogRes.data ? ogRes.data : null);
+          }
+        } else {
+          setOpenGame(null);
+        }
       } else if (!res.ok) {
         setError(res.error || 'Failed to load reservation details');
       }
@@ -199,6 +212,27 @@ export function ReservationDetailsDrawer({
                   </div>
                 )}
               </div>
+
+              {/* Open Game on this Slot */}
+              {openGame && (
+                <div className="rounded-xl border border-brand-200 bg-brand-50/70 p-4 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold uppercase tracking-wide text-brand-800 text-[11px]">
+                      Open Game on This Slot
+                    </span>
+                    <span className="rounded-full bg-white border border-brand-200 px-2 py-0.5 font-semibold text-brand-700">
+                      {openGame.confirmedCount} / {openGame.totalSpots} players
+                    </span>
+                  </div>
+                  <p className="font-semibold text-gray-900">{openGame.title}</p>
+                  <Link
+                    href={`/owner/open-games?gameId=${openGame.gameId}`}
+                    className="inline-block rounded-lg bg-brand-600 px-3 py-1.5 font-semibold text-white hover:bg-brand-700"
+                  >
+                    Manage Roster &amp; Check-In →
+                  </Link>
+                </div>
+              )}
 
               {/* Customer section (authorized owners/managers only) */}
               {detail.bookingId && (

@@ -65,3 +65,11 @@ export async function fetchMyBookings(
 export async function fetchBookingDetail(bookingId: string): Promise<ApiResponse<BookingResponse>> {
   return apiFetch<BookingResponse>(`/api/v1/bookings/${bookingId}`);
 }
+
+export async function confirmBookingAttendance(
+  bookingId: string
+): Promise<ApiResponse<BookingResponse>> {
+  return apiFetch<BookingResponse>(`/api/v1/bookings/${bookingId}/confirm-attendance`, {
+    method: 'POST',
+  });
+}

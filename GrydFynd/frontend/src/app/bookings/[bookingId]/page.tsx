@@ -11,7 +11,7 @@ import { CancellationDialog, type CancellationConfirmPayload } from '@/component
 import { RefundStatusTimeline } from '@/components/booking/RefundStatusTimeline';
 import { BookingDocumentsPanel } from '@/components/booking/BookingDocumentsPanel';
 import { OpenGameHostModal } from '@/components/opengame/OpenGameHostModal';
-import { fetchBookingDetail, cancelBooking } from '@/lib/api/bookings';
+import { fetchBookingDetail, cancelBooking, confirmBookingAttendance } from '@/lib/api/bookings';
 import { fetchBookingPaymentStatus } from '@/lib/api/payments';
 import { fetchOpenGameByBookingId } from '@/lib/api/opengames';
 import type { BookingResponse } from '@/types/booking';
@@ -60,6 +60,28 @@ function BookingDetailContent() {
 
   useEffect(() => { load(); }, [load]);
 
+  useEffect(() => {
+    if (
+      booking?.cancellable &&
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('action') === 'cancel'
+    ) {
+      setShowCancel(true);
+    }
+  }, [booking]);
+
+  const handleConfirmAttendance = async () => {
+    if (!booking) return;
+    setIsActing(true);
+    const res = await confirmBookingAttendance(booking.bookingId);
+    setIsActing(false);
+    if (res.ok && res.data) {
+      setBooking(res.data);
+    } else if (!res.ok) {
+      setError(res.error ?? 'Could not confirm attendance');
+    }
+  };
+
   const handleCancel = async (reason: string, details?: CancellationConfirmPayload) => {
     if (!booking) return;
     setIsActing(true);
@@ -101,6 +123,12 @@ function BookingDetailContent() {
               <div className="space-y-5">
                 <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
                   <BookingStatusBadge status={booking.bookingStatus} />
+                  {booking.bookingStatus === 'CONFIRMED' &&
+                    booking.attendanceStatus === 'CONFIRMED_COMING' && (
+                      <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-semibold text-emerald-700">
+                        Attendance Confirmed
+                      </span>
+                    )}
                   {(booking.bookingStatus === 'HELD' || booking.bookingStatus === 'PAYMENT_PENDING') &&
                     booking.expiresAt &&
                     booking.serverTime && (
@@ -146,6 +174,29 @@ function BookingDetailContent() {
                 {paymentStatus?.refunds && paymentStatus.refunds.length > 0 && (
                   <RefundStatusTimeline refunds={paymentStatus.refunds} />
                 )}
+
+                {booking.bookingStatus === 'CONFIRMED' &&
+                  new Date(booking.endTime).getTime() > Date.now() &&
+                  booking.attendanceStatus !== 'CONFIRMED_COMING' && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <div className="text-xs font-bold text-amber-900">
+                          Confirm Your Upcoming Slot
+                        </div>
+                        <p className="text-xs text-amber-800 mt-0.5">
+                          Let the turf know you are coming ahead of kickoff, or cancel early to stay in the best refund window.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isActing}
+                        onClick={handleConfirmAttendance}
+                        className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50 flex-shrink-0"
+                      >
+                        Confirm I&apos;m Coming
+                      </button>
+                    </div>
+                  )}
 
                 <BookingDocumentsPanel
                   bookingId={booking.bookingId}
@@ -197,6 +248,17 @@ function BookingDetailContent() {
                           </button>
                         </>
                       )}
+                    </div>
+                  )}
+
+                {booking.cancellable &&
+                  linkedOpenGame &&
+                  (linkedOpenGame.status === 'OPEN' ||
+                    linkedOpenGame.status === 'FULL' ||
+                    linkedOpenGame.status === 'CLOSED') && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+                      Note: Cancelling this booking will automatically cancel your linked Open Game (
+                      {linkedOpenGame.confirmedCount}/{linkedOpenGame.totalSpots} spots filled).
                     </div>
                   )}
 

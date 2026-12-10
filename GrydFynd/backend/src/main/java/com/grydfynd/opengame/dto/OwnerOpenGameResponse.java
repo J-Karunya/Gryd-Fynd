@@ -22,7 +22,12 @@ public class OwnerOpenGameResponse {
     private String hostPhone;
     private int totalSpots;
     private int confirmedPlayers;
+    private int pendingRequests;
+    private int checkedInPlayers;
     private int spotsAvailable;
+    private String costShareDisplay;
+    private boolean autoApprove;
+    private String statusReason;
     private OpenGameStatus status;
     private Instant startTime;
     private Instant endTime;
@@ -70,8 +75,23 @@ public class OwnerOpenGameResponse {
     public int getConfirmedPlayers() { return confirmedPlayers; }
     public void setConfirmedPlayers(int confirmedPlayers) { this.confirmedPlayers = confirmedPlayers; }
 
+    public int getPendingRequests() { return pendingRequests; }
+    public void setPendingRequests(int pendingRequests) { this.pendingRequests = pendingRequests; }
+
+    public int getCheckedInPlayers() { return checkedInPlayers; }
+    public void setCheckedInPlayers(int checkedInPlayers) { this.checkedInPlayers = checkedInPlayers; }
+
     public int getSpotsAvailable() { return spotsAvailable; }
     public void setSpotsAvailable(int spotsAvailable) { this.spotsAvailable = spotsAvailable; }
+
+    public String getCostShareDisplay() { return costShareDisplay; }
+    public void setCostShareDisplay(String costShareDisplay) { this.costShareDisplay = costShareDisplay; }
+
+    public boolean isAutoApprove() { return autoApprove; }
+    public void setAutoApprove(boolean autoApprove) { this.autoApprove = autoApprove; }
+
+    public String getStatusReason() { return statusReason; }
+    public void setStatusReason(String statusReason) { this.statusReason = statusReason; }
 
     public OpenGameStatus getStatus() { return status; }
     public void setStatus(OpenGameStatus status) { this.status = status; }

@@ -58,6 +58,15 @@ public class OpenGame {
     @Column(name = "auto_approve", nullable = false)
     private boolean autoApprove = true;
 
+    @Column(name = "share_host_phone", nullable = false)
+    private boolean shareHostPhone = false;
+
+    @Column(name = "locked_by_host", nullable = false)
+    private boolean lockedByHost = false;
+
+    @Column(name = "status_reason", length = 255)
+    private String statusReason;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private OpenGameStatus status = OpenGameStatus.OPEN;
@@ -125,6 +134,15 @@ public class OpenGame {
 
     public boolean isAutoApprove() { return autoApprove; }
     public void setAutoApprove(boolean autoApprove) { this.autoApprove = autoApprove; }
+
+    public boolean isShareHostPhone() { return shareHostPhone; }
+    public void setShareHostPhone(boolean shareHostPhone) { this.shareHostPhone = shareHostPhone; }
+
+    public boolean isLockedByHost() { return lockedByHost; }
+    public void setLockedByHost(boolean lockedByHost) { this.lockedByHost = lockedByHost; }
+
+    public String getStatusReason() { return statusReason; }
+    public void setStatusReason(String statusReason) { this.statusReason = statusReason; }
 
     public OpenGameStatus getStatus() { return status; }
     public void setStatus(OpenGameStatus status) { this.status = status; }

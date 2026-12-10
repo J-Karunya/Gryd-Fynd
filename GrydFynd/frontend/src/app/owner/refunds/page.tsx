@@ -21,6 +21,8 @@ import type {
 } from '@/types/payment';
 import type { TenantMembership } from '@/types/auth';
 import { formatPaise } from '@/lib/calendar/timezone';
+import { formatStatusLabel } from '@/lib/formatLabels';
+import { StatusPill } from '@/components/ui/StatusPill';
 
 const STATUS_FILTERS: (RefundStatus | '')[] = [
   '',
@@ -192,10 +194,10 @@ function OwnerRefundsContent() {
     user?.globalRoles?.includes('FINANCE_MANAGER');
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50">
+    <div className="min-h-screen flex flex-col bg-slate-50">
       <Header />
-      <main className="flex-grow max-w-6xl w-full mx-auto px-4 py-8 space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-gray-200 pb-5">
+      <main className="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-200 pb-5">
           <div>
             <div className="mb-1.5 flex items-center gap-2 text-xs text-gray-500">
               <Link href="/owner/dashboard" className="text-brand-600 hover:underline font-medium">
@@ -292,7 +294,7 @@ function OwnerRefundsContent() {
             >
               <option value="">All Methods</option>
               <option value="RAZORPAY">Razorpay</option>
-              <option value="SIMULATED_GATEWAY">Test Gateway</option>
+              <option value="SIMULATED_GATEWAY">Online Gateway</option>
               <option value="CASH">Cash</option>
               <option value="UPI_OFFLINE">UPI (Offline)</option>
             </select>
@@ -349,24 +351,12 @@ function OwnerRefundsContent() {
                     </td>
                     <td className="py-3 px-4 font-bold text-gray-900">{formatPaise(r.amountPaise)}</td>
                     <td className="py-3 px-4">
-                      <div className="font-semibold text-gray-800">{r.refundMethod}</div>
-                      <div className="text-[10px] text-gray-500">{r.verificationType}</div>
+                      <div className="font-semibold text-gray-800">{formatStatusLabel(r.refundMethod)}</div>
+                      <div className="text-[10px] text-gray-500">{formatStatusLabel(r.verificationType)}</div>
                     </td>
                     <td className="py-3 px-4 text-gray-700">{r.refundReason}</td>
                     <td className="py-3 px-4">
-                      <span
-                        className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                          r.refundStatus === 'PROCESSED'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : r.refundStatus === 'FAILED'
-                            ? 'bg-red-100 text-red-800'
-                            : r.refundStatus === 'RECONCILIATION_REQUIRED'
-                            ? 'bg-orange-100 text-orange-800'
-                            : 'bg-blue-100 text-blue-800'
-                        }`}
-                      >
-                        {r.refundStatus}
-                      </span>
+                      <StatusPill value={r.refundStatus} />
                     </td>
                     <td className="py-3 px-4 text-right space-x-2">
                       {r.verificationType === 'STAFF_RECORDED' && r.refundStatus === 'REQUESTED' && (

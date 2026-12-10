@@ -21,6 +21,8 @@ import {
 import type { SettlementAccrualDto, SettlementBatchDto } from '@/types/financial';
 import type { TenantMembership } from '@/types/auth';
 import { formatPaise } from '@/lib/calendar/timezone';
+import { DownloadIcon } from '@/components/ui/Icons';
+import { StatusPill } from '@/components/ui/StatusPill';
 
 function SettlementsContent() {
   const { user } = useAuth();
@@ -130,22 +132,22 @@ function SettlementsContent() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-gray-50">
+    <div className="flex min-h-screen flex-col bg-slate-50">
       <Header />
       <main className="flex-1 py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between flex-wrap gap-4 mb-5">
             <div>
-              <h1 className="text-2xl font-extrabold text-gray-900">Settlement Accruals & Batches</h1>
-              <p className="text-sm text-gray-500">
-                Owner net settlement accruals (payout transfers disabled — preparation & approval only)
+              <h1 className="text-2xl font-extrabold text-slate-900">Payouts &amp; Settlements</h1>
+              <p className="text-sm text-slate-500">
+                Track upcoming payouts, per-booking deductions, and settlement statements
               </p>
             </div>
             {tenantOptions.length > 0 && (
               <select
                 value={selectedTenantId}
                 onChange={(e) => setSelectedTenantId(e.target.value)}
-                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-800"
+                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 shadow-xs"
               >
                 {tenantOptions.map((t) => (
                   <option key={t.tenantId} value={t.tenantId}>
@@ -193,27 +195,29 @@ function SettlementsContent() {
 
               {/* Settlement Batches */}
               <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-                <h2 className="text-sm font-bold text-gray-900 mb-3">Settlement Batches</h2>
+                <h2 className="text-sm font-bold text-gray-900 mb-3">Payout Batches</h2>
                 {batches.length === 0 ? (
-                  <p className="text-xs text-gray-500">No settlement batches created yet.</p>
+                  <p className="text-xs text-gray-500">No payout batches created yet.</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="min-w-full text-xs">
                       <thead className="bg-gray-50 text-gray-600">
                         <tr>
-                          <th className="px-3 py-2 text-left">Batch #</th>
+                          <th className="px-3 py-2 text-left">Payout Ref</th>
                           <th className="px-3 py-2 text-left">Status</th>
                           <th className="px-3 py-2 text-right">Gross</th>
-                          <th className="px-3 py-2 text-right">Deductions</th>
-                          <th className="px-3 py-2 text-right">Net Payable</th>
-                          <th className="px-3 py-2 text-right">Actions</th>
+                          <th className="px-3 py-2 text-right">Service Fee</th>
+                          <th className="px-3 py-2 text-right">Net Payout</th>
+                          <th className="px-3 py-2 text-right">Statement</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100">
                         {batches.map((b) => (
                           <tr key={b.id} data-testid={`batch-row-${b.batchNumber}`}>
-                            <td className="px-3 py-2 font-mono font-semibold">{b.batchNumber}</td>
-                            <td className="px-3 py-2 font-semibold">{b.status}</td>
+                            <td className="px-3 py-2.5 font-mono font-semibold text-slate-900">{b.batchNumber}</td>
+                            <td className="px-3 py-2.5">
+                              <StatusPill value={b.status} />
+                            </td>
                             <td className="px-3 py-2 text-right">{formatPaise(b.grossEligibleAmountPaise)}</td>
                             <td className="px-3 py-2 text-right">{formatPaise(b.deductionsPaise)}</td>
                             <td className="px-3 py-2 text-right font-bold">{formatPaise(b.netSettlementAmountPaise)}</td>
@@ -271,9 +275,10 @@ function SettlementsContent() {
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleStatement(b.id)}
-                                className="text-brand-600 font-semibold hover:underline"
+                                className="inline-flex items-center gap-1 text-brand-600 font-semibold hover:underline"
                               >
-                                Statement PDF
+                                <DownloadIcon className="w-3.5 h-3.5" />
+                                PDF
                               </button>
                             </td>
                           </tr>
@@ -286,9 +291,9 @@ function SettlementsContent() {
 
               {/* Settlement Accruals */}
               <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-                <h2 className="text-sm font-bold text-gray-900 mb-3">Settlement Accruals</h2>
+                <h2 className="text-sm font-bold text-gray-900 mb-3">Booking Earnings Queue</h2>
                 {accruals.length === 0 ? (
-                  <p className="text-xs text-gray-500">No settlement accruals yet.</p>
+                  <p className="text-xs text-gray-500">No booking earnings queued yet.</p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="min-w-full text-xs">
@@ -296,12 +301,12 @@ function SettlementsContent() {
                         <tr>
                           {canManageBatches && <th className="px-3 py-2 text-left">Sel</th>}
                           <th className="px-3 py-2 text-left">Booking Ref</th>
-                          <th className="px-3 py-2 text-left">Eligibility</th>
+                          <th className="px-3 py-2 text-left">Payout Stage</th>
                           <th className="px-3 py-2 text-right">Gross</th>
-                          <th className="px-3 py-2 text-right">Commission</th>
-                          <th className="px-3 py-2 text-right">Refund Ded.</th>
-                          <th className="px-3 py-2 text-right">Net Accrual</th>
-                          {canManageBatches && <th className="px-3 py-2 text-right">Admin</th>}
+                          <th className="px-3 py-2 text-right">Service Fee</th>
+                          <th className="px-3 py-2 text-right">Refunds</th>
+                          <th className="px-3 py-2 text-right">Net Earning</th>
+                          {canManageBatches && <th className="px-3 py-2 text-right">Actions</th>}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100">
@@ -322,8 +327,10 @@ function SettlementsContent() {
                                 )}
                               </td>
                             )}
-                            <td className="px-3 py-2 font-mono">{a.bookingReference}</td>
-                            <td className="px-3 py-2 font-semibold">{a.eligibilityStatus}</td>
+                            <td className="px-3 py-2.5 font-mono text-slate-900">{a.bookingReference}</td>
+                            <td className="px-3 py-2.5">
+                              <StatusPill value={a.eligibilityStatus} />
+                            </td>
                             <td className="px-3 py-2 text-right">{formatPaise(a.grossAmountPaise)}</td>
                             <td className="px-3 py-2 text-right">{formatPaise(a.commissionDeductedPaise)}</td>
                             <td className="px-3 py-2 text-right">{formatPaise(a.refundDeductedPaise)}</td>

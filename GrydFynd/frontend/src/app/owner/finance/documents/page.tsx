@@ -10,6 +10,9 @@ import { downloadFinancialDocumentPdf, fetchLedgerAccounts, fetchTenantFinancial
 import type { FinancialDocumentDto } from '@/types/financial';
 import type { TenantMembership } from '@/types/auth';
 import { formatPaise } from '@/lib/calendar/timezone';
+import { formatStatusLabel } from '@/lib/formatLabels';
+import { DownloadIcon } from '@/components/ui/Icons';
+import { StatusPill } from '@/components/ui/StatusPill';
 
 function OwnerDocumentsContent() {
   const { user } = useAuth();
@@ -75,22 +78,22 @@ function OwnerDocumentsContent() {
   }, [loadDocs]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-gray-50">
+    <div className="flex min-h-screen flex-col bg-slate-50">
       <Header />
       <main className="flex-1 py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between flex-wrap gap-4 mb-5">
             <div>
-              <h1 className="text-2xl font-extrabold text-gray-900">Financial Documents & Receipts</h1>
-              <p className="text-sm text-gray-500">
-                Sequential non-tax receipts and commission/settlement statements
+              <h1 className="text-2xl font-extrabold text-slate-900">Documents &amp; Receipts</h1>
+              <p className="text-sm text-slate-500">
+                Download booking receipts, service fee summaries, and settlement statements
               </p>
             </div>
             {tenantOptions.length > 0 && (
               <select
                 value={selectedTenantId}
                 onChange={(e) => setSelectedTenantId(e.target.value)}
-                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-800"
+                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-800 shadow-xs"
               >
                 {tenantOptions.map((t) => (
                   <option key={t.tenantId} value={t.tenantId}>
@@ -125,13 +128,15 @@ function OwnerDocumentsContent() {
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {docs.map((d) => (
-                      <tr key={d.id}>
-                        <td className="px-3 py-2 font-mono font-semibold">{d.documentNumber}</td>
-                        <td className="px-3 py-2">{d.documentType}</td>
-                        <td className="px-3 py-2">{d.verificationLabel}</td>
-                        <td className="px-3 py-2 font-semibold">{d.documentStatus}</td>
-                        <td className="px-3 py-2 text-right">{formatPaise(d.totalAmountPaise)}</td>
-                        <td className="px-3 py-2 text-right space-x-2">
+                      <tr key={d.id} className="hover:bg-slate-50/70">
+                        <td className="px-3 py-2.5 font-mono font-semibold text-slate-900">{d.documentNumber}</td>
+                        <td className="px-3 py-2.5 font-medium text-slate-700">{formatStatusLabel(d.documentType)}</td>
+                        <td className="px-3 py-2.5 text-slate-600">{d.verificationLabel}</td>
+                        <td className="px-3 py-2.5">
+                          <StatusPill value={d.documentStatus} />
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-semibold text-slate-900">{formatPaise(d.totalAmountPaise)}</td>
+                        <td className="px-3 py-2.5 text-right space-x-2">
                           {d.documentStatus === 'GENERATED' && (
                             <button
                               type="button"
@@ -139,8 +144,9 @@ function OwnerDocumentsContent() {
                                 const r = await downloadFinancialDocumentPdf(d.id, d.documentNumber);
                                 if (!r.ok) setError(r.error);
                               }}
-                              className="text-brand-600 font-semibold hover:underline"
+                              className="inline-flex items-center gap-1 text-brand-600 font-semibold hover:underline"
                             >
+                              <DownloadIcon className="w-3.5 h-3.5" />
                               Download PDF
                             </button>
                           )}

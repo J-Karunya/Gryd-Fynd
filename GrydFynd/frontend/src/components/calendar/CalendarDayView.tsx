@@ -15,8 +15,7 @@ import {
 } from '@/lib/calendar/timezone';
 import { CalendarEventCard } from './CalendarEvent';
 
-const HOUR_HEIGHT = 52; // px per hour
-const HOURS = Array.from({ length: 24 }, (_, i) => i);
+const HOUR_HEIGHT = 54; // px per hour
 
 interface PositionedEvent {
   event: CalendarEventItem;
@@ -29,11 +28,13 @@ interface PositionedEvent {
 function layoutGroundEvents(
   events: CalendarEventItem[],
   dayStartMs: number,
-  dayEndMs: number
+  dayEndMs: number,
+  startHourOffset: number
 ): PositionedEvent[] {
+  const viewStartMs = dayStartMs + startHourOffset * 3600000;
   const clipped = events
     .map((ev) => {
-      const s = Math.max(dayStartMs, new Date(ev.startTime).getTime());
+      const s = Math.max(viewStartMs, new Date(ev.startTime).getTime());
       const e = Math.min(dayEndMs, new Date(ev.endTime).getTime());
       if (s >= e) return null;
       return { ev, startMs: s, endMs: e };
@@ -66,7 +67,7 @@ function layoutGroundEvents(
       (other) => other.startMs < item.endMs && other.endMs > item.startMs
     );
     const maxLane = overlapping.reduce((m, o) => Math.max(m, o.lane), 0) + 1;
-    const startMin = (item.startMs - dayStartMs) / 60000;
+    const startMin = (item.startMs - viewStartMs) / 60000;
     const durMin = (item.endMs - item.startMs) / 60000;
     return {
       event: item.ev,
@@ -104,6 +105,13 @@ export function CalendarDayView({
   onSelectEvent,
   onQuickMaintenance,
 }: CalendarDayViewProps) {
+  const [showEarlyHours, setShowEarlyHours] = React.useState(false);
+  const startHour = showEarlyHours ? 0 : 6;
+  const visibleHours = useMemo(
+    () => Array.from({ length: 24 - startHour }, (_, i) => startHour + i),
+    [startHour]
+  );
+
   const nextDate = addDaysToDateStr(anchorDate, 1);
   const dayStartMs = new Date(toVenueIsoStartOfDay(anchorDate, venueTimezone)).getTime();
   const dayEndMs = new Date(toVenueIsoStartOfDay(nextDate, venueTimezone)).getTime();
@@ -119,10 +127,10 @@ export function CalendarDayView({
     const map = new Map<string, PositionedEvent[]>();
     grounds.forEach((g) => {
       const gEvents = events.filter((e) => e.groundId === g.groundId);
-      map.set(g.groundId, layoutGroundEvents(gEvents, dayStartMs, dayEndMs));
+      map.set(g.groundId, layoutGroundEvents(gEvents, dayStartMs, dayEndMs, startHour));
     });
     return map;
-  }, [grounds, events, dayStartMs, dayEndMs]);
+  }, [grounds, events, dayStartMs, dayEndMs, startHour]);
 
   const getGroundOpenWindows = (groundId: string) => {
     const specific = operatingHours.filter((o) => o.groundId === groundId && o.dayOfWeek === dow);
@@ -143,6 +151,16 @@ export function CalendarDayView({
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 shadow-xs overflow-hidden">
+      <div className="flex items-center justify-between px-4 py-2 border-b border-gray-100 bg-gray-50/60 text-xs text-gray-600">
+        <span>Click any block to inspect customer contact &amp; payment details, or click an open hour to schedule maintenance.</span>
+        <button
+          type="button"
+          onClick={() => setShowEarlyHours((v) => !v)}
+          className="text-xs font-semibold text-brand-700 hover:underline shrink-0 ml-3"
+        >
+          {showEarlyHours ? 'Focus 06:00–23:59' : 'Show 00:00–06:00'}
+        </button>
+      </div>
       <div className="overflow-x-auto">
         <div className="min-w-max">
           {/* Header row */}
@@ -176,10 +194,10 @@ export function CalendarDayView({
           </div>
 
           {/* Grid body */}
-          <div className="flex relative" style={{ height: `${HOURS.length * HOUR_HEIGHT}px` }}>
+          <div className="flex relative" style={{ height: `${visibleHours.length * HOUR_HEIGHT}px` }}>
             {/* Time axis */}
             <div className="w-20 shrink-0 border-r border-gray-200 bg-gray-50/70 relative select-none">
-              {HOURS.map((h) => (
+              {visibleHours.map((h) => (
                 <div
                   key={h}
                   className="border-b border-gray-100 px-2 text-right text-[11px] font-medium text-gray-500 flex items-start justify-end pt-1"
@@ -204,8 +222,10 @@ export function CalendarDayView({
                   {openWins.map((w, idx) => {
                     const startMin = parseTimeToMinutes(w.openTime);
                     const endMin = parseTimeToMinutes(w.closeTime);
-                    const top = (startMin / 60) * HOUR_HEIGHT;
-                    const height = ((endMin - startMin) / 60) * HOUR_HEIGHT;
+                    const clippedStart = Math.max(startHour * 60, startMin);
+                    if (endMin <= clippedStart) return null;
+                    const top = ((clippedStart - startHour * 60) / 60) * HOUR_HEIGHT;
+                    const height = ((endMin - clippedStart) / 60) * HOUR_HEIGHT;
                     return (
                       <div
                         key={idx}
@@ -216,7 +236,7 @@ export function CalendarDayView({
                   })}
 
                   {/* Hourly slot click targets */}
-                  {HOURS.map((h) => {
+                  {visibleHours.map((h) => {
                     const startHHmm = `${String(h).padStart(2, '0')}:00`;
                     const endHHmm = h < 23 ? `${String(h + 1).padStart(2, '0')}:00` : '23:59';
                     return (
@@ -237,10 +257,10 @@ export function CalendarDayView({
                   })}
 
                   {/* Current time line */}
-                  {nowMinutes !== null && (
+                  {nowMinutes !== null && nowMinutes >= startHour * 60 && (
                     <div
                       className="absolute inset-x-0 z-20 pointer-events-none flex items-center"
-                      style={{ top: `${(nowMinutes / 60) * HOUR_HEIGHT}px` }}
+                      style={{ top: `${((nowMinutes - startHour * 60) / 60) * HOUR_HEIGHT}px` }}
                     >
                       <span className="w-2 h-2 rounded-full bg-red-600 -ml-1" />
                       <div className="flex-1 h-0.5 bg-red-500" />
